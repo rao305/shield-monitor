@@ -1,0 +1,35 @@
+{
+ "num_scenarios": 2000,
+ "planners": {
+  "pure_learned": {
+   "collision_rate": 0.2375,
+   "off_road_rate": 0.1305,
+   "intervention_scenario_rate": 0.0,
+   "false_intervention_rate": 0.0,
+   "false_intervention_rate_of_clean": 0.0
+  },
+  "learned_plus_shield": {
+   "collision_rate": 0.044,
+   "off_road_rate": 0.0015,
+   "intervention_scenario_rate": 0.7765,
+   "false_intervention_rate": 0.5405,
+   "false_intervention_rate_of_clean": 0.7088524590163935
+  },
+  "learned_plus_shield_monitor": {
+   "collision_rate": 0.0475,
+   "off_road_rate": 0.007,
+   "intervention_scenario_rate": 0.777,
+   "false_intervention_rate": 0.541,
+   "false_intervention_rate_of_clean": 0.7095081967213115
+  },
+  "learned_plus_monitor_default": {
+   "collision_rate": 0.041,
+   "off_road_rate": 0.0085,
+   "intervention_scenario_rate": 0.7845,
+   "false_intervention_rate": 0.547,
+   "false_intervention_rate_of_clean": 0.7173770491803279
+  }
+ },
+ "split": "test",
+ "weights": "/workspace/shield-plan/results/cp2/policy_weights.npz"
+}
