@@ -17,7 +17,8 @@ The bicycle model integrates controls directly.
 
 ## Other inputs
 
-- `ego_state` is the rear-axle pose and speed. Pass
+- `ego_state` gives the box-center pose and speed by default. For a rear-axle
+  pose, set `MonitorConfig(ego_reference="rear_axle")`. Pass
   `EgoState(x, y, heading, speed, steering=0.0)` or an array
   `[x, y, heading, speed]` with optional fifth value `steering`.
 - `agents` accepts a list of `Agent(x, y, heading, vx, vy, length=4.7, width=2.0, id=None)`,
