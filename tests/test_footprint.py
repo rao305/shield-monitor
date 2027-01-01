@@ -26,6 +26,10 @@ def check(polygons, full=True, tolerance=0.0, heading=0.0):
     return verdict
 
 
+def test_default_config_uses_sampling():
+    assert MonitorConfig().full_footprint is False
+
+
 def test_gap_between_samples():
     road = [rectangle(-5, 0.8), rectangle(1.2, 5)]
     assert check(road, full=False).ok
@@ -70,7 +74,9 @@ def test_closed_boundary_and_round_buffer():
 
 
 def test_batch_keeps_candidate_flags_separate():
-    cfg = MonitorConfig(ego_length=4, ego_width=2, horizon_steps=2, road_tolerance=0)
+    cfg = MonitorConfig(
+        ego_length=4, ego_width=2, horizon_steps=2, road_tolerance=0, full_footprint=True
+    )
     road = [rectangle(-5, 0.8), rectangle(1.2, 5)]
     centers = np.array([[[-2, 0], [-2, 0]], [[-2, 0], [0, 0]], [[0, 0], [-2, 0]]])
     flags = check_road_batch(centers, np.zeros((3, 2)), road, cfg)

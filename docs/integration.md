@@ -32,7 +32,10 @@ This option affects only `ego_state`.
 
 ## Road containment
 
-`MonitorConfig(full_footprint=True)` checks the entire oriented ego rectangle
+By default, the monitor samples the center and four corners of the ego box
+(`full_footprint=False`). `shield_av_compat()` also uses sampling.
+
+Opt in with `MonitorConfig(full_footprint=True)` to check the entire oriented ego rectangle
 at each predicted step for proposals and fallback candidates. Touching and
 overlapping road polygons form one drivable union. Leave gaps between polygons
 to represent holes. Every polygon adds drivable area regardless of winding.
@@ -46,9 +49,7 @@ The NumPy check splits offset edges and round vertex arcs at intersections
 and tests both sides inside the box, ignoring internal lane seams. It uses
 a small numerical margin for floating-point boundary contact.
 
-Set `full_footprint=False` to restore the original center and four corner
-samples. This is also the setting in `shield_av_compat()`. Sampling can miss
-a notch between corners or a hole entirely inside the box. In full mode,
+Sampling can miss a notch between corners or a hole entirely inside the box. In full mode,
 a departure missed by all five samples reports `details["corner"] = "footprint"`.
 
 ### Latency
@@ -66,9 +67,17 @@ even on the passing path.
 | On | Passing | 0.570 / 0.653 | 0.606 / 1.289 | 0.559 / 0.611 |
 | On | Fallback | 6.315 / 6.498 | 6.355 / 7.665 | 6.354 / 6.993 |
 
-Full containment defaults on because all three fallback p95 values stayed
-below 10 ms. The benchmark uses one large rectangle with distant edges.
-Nearby edges and dense lane networks require more intersection tests.
+On the single large rectangle in `benchmarks/latency.py`, fallback p95 latency
+was 6.1–6.9 ms with sampling and 6.4–8.8 ms with full containment. Passing
+p95 was about 0.5–0.8 ms and 0.6–1.3 ms, respectively.
+
+Dense lane networks require more intersection tests. Across 21 CommonRoad
+scenarios, fallback p95 rose from 64.7 ms with sampling to 1418 ms with
+full containment. Median latency rose from 32.0 ms to 673 ms.
+
+At the default 0.25 m tolerance, full containment increased CommonRoad
+rollout road recall from 0.6394 to 0.6425. It caught three more departures
+with no new false positives.
 
 ## Result
 
