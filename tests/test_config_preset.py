@@ -5,6 +5,7 @@ import numpy as np
 
 from shield_monitor import Agent, EgoState, Monitor, MonitorConfig, Road, Trajectory
 from shield_monitor.collision import predict_constant_velocity, predictor_output
+from shield_monitor.monitor import _rear_axle_state
 from shield_monitor.rollout import rollout_controls
 
 CFG = MonitorConfig()
@@ -47,7 +48,7 @@ def _assert_fallback_replays(ego, verdict, cfg):
     assert verdict.fallback_controls.shape == (cfg.horizon_steps, 2)
     steer, accel = verdict.fallback_controls.T
     assert np.all(np.abs(accel) <= cfg.max_accel)
-    replay = rollout_controls(ego, accel, steer, cfg)
+    replay = rollout_controls(_rear_axle_state(ego, cfg), accel, steer, cfg)
     np.testing.assert_allclose(replay.steering[1:], steer, atol=1e-12, rtol=0)
     states = np.column_stack([replay.center[1:], replay.heading[1:], replay.speed[1:]])
     np.testing.assert_allclose(states, verdict.fallback_trajectory, atol=1e-6, rtol=0)

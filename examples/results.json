@@ -20,7 +20,7 @@
       "rejected_steps": 1460,
       "intervention_step_rate": 0.374359,
       "intervention_episode_rate": 1.0,
-      "p95_ms": 5.074
+      "p95_ms": 4.889
     }
   },
   "highway": {
@@ -44,7 +44,7 @@
       "rejected_steps": 2958,
       "intervention_step_rate": 0.626297,
       "intervention_episode_rate": 0.88,
-      "p95_ms": 4.412
+      "p95_ms": 4.375
     }
   }
 }

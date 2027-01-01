@@ -76,9 +76,9 @@ Latency is pooled wall-clock time around `Monitor.check` alone on CPU.
 | Simulator | Mode | Collision | Off-road | Mean distance | Rejected steps | Episodes with rejection | p95 |
 |---|---|---:|---:|---:|---:|---:|---:|
 | MetaDrive | Raw | 14% | 0% | 72.22 m | 0% | 0% | — |
-| MetaDrive | Monitored | 0% | 6% | 67.01 m | 37.44% | 100% | 5.074 ms |
+| MetaDrive | Monitored | 0% | 6% | 67.01 m | 37.44% | 100% | 4.889 ms |
 | highway-env | Raw | 84% | 0% | 146.01 m | 0% | 0% | — |
-| highway-env | Monitored | 10% | 0% | 201.18 m | 62.63% | 88% | 4.412 ms |
+| highway-env | Monitored | 10% | 0% | 201.18 m | 62.63% | 88% | 4.375 ms |
 
 MetaDrive had seven fewer vehicle collisions and three more off-road episodes.
 Mean progress fell by 5.21 m. In highway-env, collisions fell from 42 to 5
