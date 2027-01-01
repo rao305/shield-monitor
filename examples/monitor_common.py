@@ -1,4 +1,4 @@
-"""Shared SI-unit adapter and paired evaluation for straight roads."""
+"""Shared SI-unit adapter and paired evaluation."""
 
 import argparse
 import json
@@ -9,15 +9,30 @@ import numpy as np
 from shield_monitor import EgoState, Monitor, Road, Trajectory
 
 
-def straight_road(lanes, target):
-    """Outer edges of parallel lanes and target lane center in world coordinates."""
-    def line(lane, side):
-        return [lane.position(s, side * lane.width_at(s) / 2) for s in (0, lane.length)]
+def lane_road(segments, target_index, inset=0.0):
+    """Sample contiguous carriageways ordered by increasing lateral offset."""
+    polygons, centerline = [], []
+    for lanes in segments:
+        # Interior lane edges are shared. Keep only the two exposed edges.
+        def sample(lane, side):
+            count = math.ceil(lane.length / 2)
+            return np.array([lane.position(s, side * (lane.width_at(s) / 2 - inset))
+                             for s in np.linspace(0, lane.length, count + 1)])
 
-    # Lane order and lateral sign conventions differ between simulators.
-    edges = [line(lane, side) for lane in lanes for side in (-1, 1)]
-    edges.sort(key=lambda edge: edge[0][1])
-    return Road([np.array(edges[0] + edges[-1][::-1])], np.array(line(target, 0)))
+        left = sample(lanes[0], -1)
+        right = sample(lanes[-1], 1)
+        polygons.append(np.vstack((simplify(left), simplify(right)[::-1])))
+        centerline.extend(sample(lanes[target_index], 0))
+    return Road(polygons, simplify(np.array(centerline)))
+
+
+def simplify(points):
+    """Discard duplicate joins and redundant samples on straight sections."""
+    points = points[np.r_[True, np.linalg.norm(np.diff(points, axis=0), axis=1) > 1e-8]]
+    delta = np.diff(points, axis=0)
+    direction = delta / np.linalg.norm(delta, axis=1, keepdims=True)
+    turns = np.linalg.norm(np.diff(direction, axis=0), axis=1) > 1e-8
+    return points[np.r_[True, turns, True]]
 
 
 class Shield:

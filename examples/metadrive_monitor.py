@@ -1,4 +1,4 @@
-"""Approach dense traffic on a procedural straight with MetaDrive's IDM."""
+"""Approach dense traffic on a procedural road with MetaDrive's IDM."""
 
 import math
 
@@ -6,9 +6,9 @@ import numpy as np
 from metadrive import MetaDriveEnv
 from metadrive.constants import PGDrivableAreaProperty
 from metadrive.policy.idm_policy import IDMPolicy
-from shield_monitor import Agent, MonitorConfig, Road
+from shield_monitor import Agent, MonitorConfig
 
-from monitor_common import Shield, evaluate, straight_road
+from monitor_common import Shield, evaluate, lane_road
 
 
 class ApproachIDM(IDMPolicy):
@@ -32,32 +32,24 @@ class ApproachIDM(IDMPolicy):
         return np.clip([delta / angle, accel / (drive if accel >= 0 else self.brake)], -1, 1).tolist()
 
 
-def make_env():
+def make_env(curved=False):
     return MetaDriveEnv(dict(
-        map='S', traffic_density=0.65, num_scenarios=1000, horizon=80,
+        map='C' if curved else 'S', traffic_density=0 if curved else 0.65, num_scenarios=1000, horizon=80,
         use_render=False, agent_policy=ApproachIDM, decision_repeat=5,
         physics_world_step_size=0.02, vehicle_config=dict(spawn_velocity=[16, 0]),
     ))
 
 
-def episode(env, seed, monitored):
+def episode(env, seed, monitored, observe=None):
     env.reset(seed=seed)
     v = env.agent
     policy = env.engine.get_policy(v.id)
     start = v.position[0]
     policy.shield = None
     if monitored:
-        # All positive road segments are aligned with +x and have equal width.
         segments = env.current_map.road_network.get_positive_lanes()
-        strips = [straight_road(lanes, lanes[0]).polygons[0] for lanes in segments]
-        low, high = np.vstack(strips).min(axis=0), np.vstack(strips).max(axis=0)
         # Touching either continuous line ends the episode. Use its inner edge.
-        half_line = PGDrivableAreaProperty.LANE_LINE_WIDTH / 2
-        low[1] += half_line
-        high[1] -= half_line
-        y = v.lane.position(0, 0)[1]
-        policy.road = Road([np.array([low, [high[0], low[1]], high, [low[0], high[1]]])],
-                           np.array([[low[0], y], [high[0], y]]))
+        policy.road = lane_road(segments, v.lane.index[-1], PGDrivableAreaProperty.LANE_LINE_WIDTH / 2)
         # Bullet applies a braking impulse to each wheel every physics tick.
         policy.brake = 4 * v.config['max_brake_force'] / (v.MASS * env.config['physics_world_step_size'])
         policy.shield = Shield(MonitorConfig(
@@ -73,6 +65,8 @@ def episode(env, seed, monitored):
         _, _, done, truncated, info = env.step([0, 0])
         steps += 1
         crash, off = info['crash_vehicle'], info['out_of_road']
+        if monitored and observe:
+            observe(policy.shield, policy.road, v.position, v.heading_theta, off)
         if done or truncated or crash or off:
             return crash, off, v.position[0] - start, steps, policy.shield
 

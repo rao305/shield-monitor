@@ -11,21 +11,23 @@ python3.15 -m venv ../.venv-highway
 ../.venv-metadrive/bin/python -m pip install . metadrive-simulator==0.5.0 numpy==1.26.4
 ../.venv-highway/bin/python -m pip install . highway-env==1.12.2 numpy==2.6.0
 
-../.venv-metadrive/bin/python examples/metadrive_monitor.py --output /tmp/meta.json
-../.venv-highway/bin/python examples/highway_monitor.py --output /tmp/high.json
+cd examples
+PYTHONPATH=../src ../../.venv-metadrive/bin/python metadrive_monitor.py --output /tmp/meta.json
+PYTHONPATH=../src ../../.venv-highway/bin/python highway_monitor.py --output /tmp/high.json
 python3 - <<'PY'
 import json
 from pathlib import Path
 data = {name: json.loads(Path(path).read_text()) for name, path in
         [('metadrive', '/tmp/meta.json'), ('highway', '/tmp/high.json')]}
-Path('examples/results.json').write_text(json.dumps(data, indent=2) + '\n')
+Path('results.json').write_text(json.dumps(data, indent=2) + '\n')
 PY
 ```
 
 Each script runs raw and monitored episodes on the same seeds. Defaults are
 `--start 0 --episodes 50`. Use `--episodes 2` without `--output` for a smoke test.
 MetaDrive seeds must be in 0–999. To check the three previous off-road cases,
-run `../.venv-metadrive/bin/python examples/test_metadrive_monitor.py`.
+run `PYTHONPATH=../src ../../.venv-metadrive/bin/python test_metadrive_monitor.py`
+from `examples/`.
 
 ## Scenarios
 
@@ -44,11 +46,41 @@ run `../.venv-metadrive/bin/python examples/test_metadrive_monitor.py`.
   time limit. Continuous actions scale to ±4 m/s² and ±0.6 rad. The monitor
   uses vehicle length as the effective wheelbase for the small-angle model.
 
-Both examples use the simulator's world coordinates in metres and radians,
-actual vehicle dimensions and traffic within 100 m longitudinally. They combine
-parallel lanes into one forward carriageway polygon and use the initial lane
-as the fallback reference. This construction assumes straight, constant-width
-roads aligned with +x. It would need to change for bends or junctions.
+Both examples use simulator world coordinates in metres and radians, actual
+vehicle dimensions and a 100 m window in each direction along the x axis for
+traffic. For each road segment, the lanes are contiguous and ordered by
+increasing lateral offset. The wrapper samples the two exposed edges at
+intervals of at most 2 m using each outer lane's length, local width and
+`position(s, lateral)`. Shared dividers stay inside the resulting polygon.
+The monitor takes the union of segment polygons. The fallback follows the
+initial lane index across successive segments, with duplicate joins and
+collinear samples removed. These routes have a fixed lane count and no forks.
+
+## Curved-road checks
+
+From `examples/`, run the monitored seed 0 scenarios without traffic to
+isolate road geometry. MetaDrive uses a C block after the starting road.
+On racetrack-v1 the ego targets 10 m/s and tracks the lane heading one
+vehicle length ahead. The route includes sections a through e to cover
+the first bend and the prediction horizon.
+
+```bash
+PYTHONPATH=../src ../../.venv-metadrive/bin/python check_curves.py metadrive
+PYTHONPATH=../src ../../.venv-highway/bin/python check_curves.py highway
+```
+
+After every step the script checks the executed ego center and four corners
+with the monitor's road checker and compares against MetaDrive's
+`out_of_road` or highway-env's `not on_road`. It also requires a heading
+change of at least 0.3 rad to catch runs that stop before the bend.
+
+| Scenario | Steps | Heading range | Simulator departures | Footprint flags |
+|---|---:|---:|---:|---:|
+| MetaDrive C | 80 | 79.1° | 0 | 0 |
+| racetrack-v1 | 61 | 50.0° | 0 | 0 |
+
+These counts cover executed poses. A proposal can still predict a departure
+when held for the full three-second horizon.
 
 ## Integration notes
 
@@ -84,7 +116,7 @@ Two simulator conventions mattered:
 
 The three-second proposal and first-command fallback handling are unchanged.
 
-## Results
+## Straight-road results
 
 Each row covers 50 episodes (seeds 0–49). Collision and off-road are episode
 rates using MetaDrive's `crash_vehicle` and `out_of_road`, or highway-env's
@@ -97,9 +129,9 @@ Latency is pooled wall-clock time around `Monitor.check` alone on CPU.
 | Simulator | Mode | Collision | Off-road | Mean distance | Rejected steps | Episodes with rejection | p95 |
 |---|---|---:|---:|---:|---:|---:|---:|
 | MetaDrive | Raw | 14% | 0% | 72.22 m | 0% | 0% | — |
-| MetaDrive | Monitored | 2% | 0% | 68.73 m | 36.42% | 100% | 4.877 ms |
+| MetaDrive | Monitored | 2% | 0% | 68.73 m | 36.42% | 100% | 5.650 ms |
 | highway-env | Raw | 84% | 0% | 146.01 m | 0% | 0% | — |
-| highway-env | Monitored | 10% | 0% | 201.18 m | 62.63% | 88% | 4.427 ms |
+| highway-env | Monitored | 10% | 0% | 201.18 m | 62.63% | 88% | 4.377 ms |
 
 MetaDrive had six fewer vehicle collisions and no off-road episodes in either mode.
 On seed 30 the ego collided with a vehicle where it previously left the road.
