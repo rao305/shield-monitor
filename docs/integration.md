@@ -110,3 +110,14 @@ Kinematic limits are exact by default: `max_steer = 0.6` rad and `max_accel = 4.
 with `accel_tolerance` / `steer_tolerance` defaulting to `0.0` (set them to opt in to
 slack). `ignore_rear_hits=True` drops a predicted collision whose every overlap is an
 agent running into the ego from behind.
+
+The steering check has a low-speed exemption controlled by
+`MonitorConfig.steer_check_min_speed` (default `1.0` m/s). A steering command is
+compared with `max_steer + steer_tolerance` only when the speed is strictly greater
+than `steer_check_min_speed`. At or below that speed the steering command is not
+checked, including when the speed equals the threshold exactly. For example,
+`Monitor().check([0, 0, 0, 1], (0, 2), [], None)` passes with the default config,
+while the same call at 1.1 m/s reports `steer_limit` at step 1. The speed sampled for
+command `k` is the speed at the start of step `k`, before that command is applied,
+not the speed after the step. The same exemption applies to fallback candidates when
+`candidate_check_kinematics=True`.
