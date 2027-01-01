@@ -1,13 +1,10 @@
 # shield-monitor
 
-A small, dependency-light safety monitor for a self-driving ego vehicle. It rolls a
-planned trajectory (or a control sequence) through a kinematic bicycle model with a
-trajectory tracker, then checks the predicted motion for collisions with surrounding
-agents, departures from the drivable area, and commands beyond the kinematic limits.
-When a plan fails, it computes a verified-safe (or minimum-risk) fallback from a
-deterministic Frenet lattice of braking and lateral-offset candidates.
+A NumPy-only runtime safety monitor for AV planners. It rolls out waypoints or
+controls with a kinematic bicycle model, checks collisions, road boundaries and
+kinematic limits, and searches a Frenet lattice for a fallback when a plan fails.
 
-The only runtime dependency is NumPy.
+![The proposed path hits a stopped vehicle. The fallback brakes and stays clear.](docs/demo.gif)
 
 ## Install
 
@@ -15,22 +12,63 @@ The only runtime dependency is NumPy.
 pip install -e ".[dev]"
 ```
 
-## Usage
+## Quickstart
+
+The ego vehicle coasts at 10 m/s for three seconds. A stopped vehicle 25 m ahead
+blocks the same plan on the second check.
 
 ```python
 import numpy as np
-from shield_monitor import Agent, EgoState, Monitor, Road, Trajectory
+from shield_monitor import Agent, EgoState, Monitor, Trajectory
 
 monitor = Monitor()
+ego = EgoState(0, 0, 0, 10)
+plan = Trajectory(controls=np.zeros((30, 2)))
+road = np.array([[-5, -2], [40, -2], [40, 2], [-5, 2]])
 
-ego = EgoState(x=0.0, y=0.0, heading=0.0, speed=10.0)
-traj = np.column_stack([np.arange(1.0, 31.0), np.zeros(30)])
-agents = [Agent(x=30.0, y=0.0, heading=3.14159, vx=0.0, vy=0.0)]
-road = Road(polygons=[np.array([[-5.0, -5.0], [50.0, -5.0], [50.0, 5.0], [-5.0, 5.0]])])
+clear = monitor.check(ego, plan, [], road)
+print(clear.ok, clear.fallback_mode)  # True None
 
-verdict = monitor.check(ego, traj, agents, road)
-print(verdict.ok, [v.type for v in verdict.violations], verdict.latency_ms)
+lead = Agent(25, 0, 0, 0, 0)
+blocked = monitor.check(ego, plan, [lead], road)
+print(blocked.ok, blocked.fallback_mode)  # False lattice_safe
+print(blocked.fallback_trajectory.shape)  # (30, 4)
 ```
+
+To rebuild the demo, install Matplotlib and run `python scripts/make_demo_gif.py`.
+
+## AV2 results
+
+In [log replay of 2,000 AV2 test scenarios](eval/av2_repro_results.json), the
+collision rate fell from 23.75% to 4.75% with compat and 4.10% with defaults.
+The monitor engaged in about 70% of scenarios where the base plan was already
+collision-free (headline FI of 69.57% with compat and 71.87% with defaults).
+
+| Planner | Collision | Off-road | Headline FI | shield-av-style FI |
+| --- | ---: | ---: | ---: | ---: |
+| Base (pure learned) | 23.75% | 13.05% | n/a | 0.00% |
+| shield-av shield | 4.40% | 0.15% | n/a | 70.89% |
+| Monitor (`shield_av_compat`) | 4.75% | 0.70% | 69.57% | 70.95% |
+| Monitor (default) | 4.10% | 0.85% | 71.87% | 71.74% |
+
+Headline false intervention (FI) is the share of base-collision-free scenarios
+where `verdict.ok` was `False` at least once. Over the same scenarios,
+shield-av-style FI counts an intervention if the executed control differed from
+the proposal by more than `1e-3` on any tick or a minimum-risk fallback was used.
+
+The cause of the collision gap between compat (4.75%) and shield-av (4.40%)
+remains unknown. Smoothing the route did not close it.
+
+## Latency
+
+Local `python benchmarks/latency.py` run with 10 agents and 1,000 checks per path.
+
+| Path | Median | p95 |
+| --- | ---: | ---: |
+| Passing | 0.544 ms | 0.650 ms |
+| Fallback | 6.478 ms | 7.241 ms |
+
+## API
 
 ### Inputs
 
@@ -64,10 +102,15 @@ escapes on the centerline). `fallback_trajectory` is then the selected candidate
 motion as an `(H, 4)` array of `[x, y, heading, speed]` box-center waypoints, and
 `fallback_mode` is `"lattice_safe"` (the lowest-cost passing candidate) or `"min_risk"`
 (the minimum-risk maneuver when no candidate passes: latest first collision, largest
-clearance, staying on-road, preferring the centerline). When the plan passes, both fields
-remain `None`.
+clearance, staying on-road, preferring the centerline). By default, when the plan passes, both fields
+remain `None`. With `enable_rear_escape=True`, a closing rear agent can trigger a
+`"rear_escape"` fallback even when `ok` is `True`.
 
 Kinematic limits are exact by default: `max_steer = 0.6` rad and `max_accel = 4.0` m/s²,
 with `accel_tolerance` / `steer_tolerance` defaulting to `0.0` (set them to opt in to
 slack). `ignore_rear_hits=True` drops a predicted collision whose every overlap is an
 agent running into the ego from behind.
+
+## License
+
+[MIT](LICENSE)
