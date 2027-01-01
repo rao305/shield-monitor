@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 from metadrive import MetaDriveEnv
+from metadrive.constants import PGDrivableAreaProperty
 from metadrive.policy.idm_policy import IDMPolicy
 from shield_monitor import Agent, MonitorConfig, Road
 
@@ -50,12 +51,19 @@ def episode(env, seed, monitored):
         segments = env.current_map.road_network.get_positive_lanes()
         strips = [straight_road(lanes, lanes[0]).polygons[0] for lanes in segments]
         low, high = np.vstack(strips).min(axis=0), np.vstack(strips).max(axis=0)
+        # Touching either continuous line ends the episode. Use its inner edge.
+        half_line = PGDrivableAreaProperty.LANE_LINE_WIDTH / 2
+        low[1] += half_line
+        high[1] -= half_line
         y = v.lane.position(0, 0)[1]
         policy.road = Road([np.array([low, [high[0], low[1]], high, [low[0], high[1]]])],
                            np.array([[low[0], y], [high[0], y]]))
         # Bullet applies a braking impulse to each wheel every physics tick.
         policy.brake = 4 * v.config['max_brake_force'] / (v.MASS * env.config['physics_world_step_size'])
         policy.shield = Shield(MonitorConfig(
+            road_tolerance=0.0,
+            # MetaDrive sets the wheel angle directly on each decision.
+            max_steer_rate=math.inf,
             ego_length=v.LENGTH, ego_width=v.WIDTH, rear_to_center=v.REAR_WHEELBASE,
             wheelbase=v.FRONT_WHEELBASE + v.REAR_WHEELBASE, max_accel=policy.brake,
             max_steer=math.radians(v.max_steering)))

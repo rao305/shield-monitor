@@ -13,14 +13,14 @@
       "p95_ms": null
     },
     "monitored": {
-      "collision_rate": 0.0,
-      "offroad_rate": 0.06,
-      "mean_distance_m": 67.01,
-      "steps": 3900,
-      "rejected_steps": 1460,
-      "intervention_step_rate": 0.374359,
+      "collision_rate": 0.02,
+      "offroad_rate": 0.0,
+      "mean_distance_m": 68.73,
+      "steps": 3973,
+      "rejected_steps": 1447,
+      "intervention_step_rate": 0.364208,
       "intervention_episode_rate": 1.0,
-      "p95_ms": 4.889
+      "p95_ms": 4.877
     }
   },
   "highway": {
@@ -44,7 +44,7 @@
       "rejected_steps": 2958,
       "intervention_step_rate": 0.626297,
       "intervention_episode_rate": 0.88,
-      "p95_ms": 4.375
+      "p95_ms": 4.427
     }
   }
 }

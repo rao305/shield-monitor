@@ -24,7 +24,8 @@ PY
 
 Each script runs raw and monitored episodes on the same seeds. Defaults are
 `--start 0 --episodes 50`. Use `--episodes 2` without `--output` for a smoke test.
-MetaDrive seeds must be in 0–999.
+MetaDrive seeds must be in 0–999. To check the three previous off-road cases,
+run `../.venv-metadrive/bin/python examples/test_metadrive_monitor.py`.
 
 ## Scenarios
 
@@ -63,6 +64,26 @@ roads aligned with +x. It would need to change for bends or junctions.
   Minimum risk can still involve a collision. Saturation, tire physics and
   traffic responses can also change the outcome.
 
+## MetaDrive road departures
+
+The original wrapper produced three off-road episodes on seeds 0–49.
+The straight segments shared the same lateral bounds and met end to end.
+Two simulator conventions mattered:
+
+* On seeds 21 and 30 the ego touched the yellow and white continuous lines,
+  respectively. MetaDrive ends the episode on contact. The polygon extended
+  to the line centers and the default road tolerance allowed another 0.25 m.
+  At decisions 44 and 46, respectively, `lattice_safe` rollouts extended
+  0.12 m and 0.13 m past those centers. The wrapper now uses the inner
+  edges of the 0.15 m lines and zero road tolerance.
+* On seed 40 at decision 30, the monitor accepted a 0.698 rad command
+  assuming steering could change by only 0.06 rad per decision. MetaDrive
+  set the full angle immediately. At the next decision IDM requested
+  −0.134 rad, but the same rate limit kept the minimum-risk fallback at
+  +0.638 rad. The wrapper now models direct steering with no slew limit.
+
+The three-second proposal and first-command fallback handling are unchanged.
+
 ## Results
 
 Each row covers 50 episodes (seeds 0–49). Collision and off-road are episode
@@ -76,12 +97,13 @@ Latency is pooled wall-clock time around `Monitor.check` alone on CPU.
 | Simulator | Mode | Collision | Off-road | Mean distance | Rejected steps | Episodes with rejection | p95 |
 |---|---|---:|---:|---:|---:|---:|---:|
 | MetaDrive | Raw | 14% | 0% | 72.22 m | 0% | 0% | — |
-| MetaDrive | Monitored | 0% | 6% | 67.01 m | 37.44% | 100% | 4.889 ms |
+| MetaDrive | Monitored | 2% | 0% | 68.73 m | 36.42% | 100% | 4.877 ms |
 | highway-env | Raw | 84% | 0% | 146.01 m | 0% | 0% | — |
-| highway-env | Monitored | 10% | 0% | 201.18 m | 62.63% | 88% | 4.375 ms |
+| highway-env | Monitored | 10% | 0% | 201.18 m | 62.63% | 88% | 4.427 ms |
 
-MetaDrive had seven fewer vehicle collisions and three more off-road episodes.
-Mean progress fell by 5.21 m. In highway-env, collisions fell from 42 to 5
+MetaDrive had six fewer vehicle collisions and no off-road episodes in either mode.
+On seed 30 the ego collided with a vehicle where it previously left the road.
+Mean progress fell by 3.49 m. In highway-env, collisions fell from 42 to 5
 and mean progress increased by 55.17 m. The deliberately traffic-blind cruise
 controller makes this a demanding baseline. These results apply to the two
 straight-road scenarios and include the effects of the fallback controllers.
