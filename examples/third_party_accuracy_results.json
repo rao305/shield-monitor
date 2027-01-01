@@ -320,5 +320,307 @@
       "scenario_rate": 0.875,
       "p95_ms": 7.661
     }
+  },
+  "commonroad_full_footprint": {
+    "short": 25,
+    "no_track": 14,
+    "used": 144,
+    "plans": 1664,
+    "logged_unsafe": 1336,
+    "input_unsafe": 1316,
+    "input_dc_shapely_differences": 5,
+    "rollout_unsafe": 1048,
+    "rollout_dc_shapely_differences": 5,
+    "road_misses_recovered_at_zero_tolerance": 346,
+    "road_misses_inside_1cm_buffer": 238,
+    "road_misses_remaining_at_zero_tolerance": 4,
+    "input_logged": {
+      "collision": {
+        "matrix": [
+          [
+            1316,
+            59
+          ],
+          [
+            13,
+            276
+          ]
+        ],
+        "precision": 0.8239,
+        "recall": 0.955,
+        "f1": 0.8846
+      },
+      "road_boundary": {
+        "matrix": [
+          [
+            698,
+            27
+          ],
+          [
+            337,
+            602
+          ]
+        ],
+        "precision": 0.9571,
+        "recall": 0.6411,
+        "f1": 0.7679
+      },
+      "kinematic": {
+        "matrix": [
+          [
+            623,
+            251
+          ],
+          [
+            8,
+            782
+          ]
+        ],
+        "precision": 0.757,
+        "recall": 0.9899,
+        "f1": 0.8579
+      },
+      "disagreements": {
+        "padding conservatism": 28,
+        "predictor mismatch": 0,
+        "road polygon approximation": 318,
+        "reference point": 0,
+        "time horizon": 0,
+        "tracker deviation": 98,
+        "rear-hit ignore": 0,
+        "other": 251
+      }
+    },
+    "rollout_logged": {
+      "collision": {
+        "matrix": [
+          [
+            1329,
+            29
+          ],
+          [
+            0,
+            306
+          ]
+        ],
+        "precision": 0.9134,
+        "recall": 1.0,
+        "f1": 0.9548
+      },
+      "road_boundary": {
+        "matrix": [
+          [
+            685,
+            0
+          ],
+          [
+            350,
+            629
+          ]
+        ],
+        "precision": 1.0,
+        "recall": 0.6425,
+        "f1": 0.7823
+      },
+      "kinematic": {
+        "matrix": [
+          [
+            631,
+            1033
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "precision": 0.0,
+        "recall": null,
+        "f1": 0.0
+      },
+      "disagreements": {
+        "padding conservatism": 29,
+        "predictor mismatch": 0,
+        "road polygon approximation": 350,
+        "reference point": 0,
+        "time horizon": 0,
+        "tracker deviation": 0,
+        "rear-hit ignore": 0,
+        "other": 1033
+      }
+    },
+    "input_cv": {
+      "collision": {
+        "matrix": [
+          [
+            1221,
+            154
+          ],
+          [
+            32,
+            257
+          ]
+        ],
+        "precision": 0.6253,
+        "recall": 0.8893,
+        "f1": 0.7343
+      },
+      "road_boundary": {
+        "matrix": [
+          [
+            698,
+            27
+          ],
+          [
+            337,
+            602
+          ]
+        ],
+        "precision": 0.9571,
+        "recall": 0.6411,
+        "f1": 0.7679
+      },
+      "kinematic": {
+        "matrix": [
+          [
+            623,
+            251
+          ],
+          [
+            8,
+            782
+          ]
+        ],
+        "precision": 0.757,
+        "recall": 0.9899,
+        "f1": 0.8579
+      },
+      "disagreements": {
+        "padding conservatism": 19,
+        "predictor mismatch": 135,
+        "road polygon approximation": 318,
+        "reference point": 0,
+        "time horizon": 0,
+        "tracker deviation": 86,
+        "rear-hit ignore": 0,
+        "other": 251
+      }
+    },
+    "rollout_cv": {
+      "collision": {
+        "matrix": [
+          [
+            1223,
+            135
+          ],
+          [
+            30,
+            276
+          ]
+        ],
+        "precision": 0.6715,
+        "recall": 0.902,
+        "f1": 0.7699
+      },
+      "road_boundary": {
+        "matrix": [
+          [
+            685,
+            0
+          ],
+          [
+            350,
+            629
+          ]
+        ],
+        "precision": 1.0,
+        "recall": 0.6425,
+        "f1": 0.7823
+      },
+      "kinematic": {
+        "matrix": [
+          [
+            631,
+            1033
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "precision": 0.0,
+        "recall": null,
+        "f1": 0.0
+      },
+      "disagreements": {
+        "padding conservatism": 19,
+        "predictor mismatch": 146,
+        "road polygon approximation": 350,
+        "reference point": 0,
+        "time horizon": 0,
+        "tracker deviation": 0,
+        "rear-hit ignore": 0,
+        "other": 1033
+      }
+    },
+    "input_sampled_road": {
+      "matrix": [
+        [
+          698,
+          27
+        ],
+        [
+          340,
+          599
+        ]
+      ],
+      "precision": 0.9569,
+      "recall": 0.6379,
+      "f1": 0.7655
+    },
+    "input_shapely_road": {
+      "matrix": [
+        [
+          693,
+          27
+        ],
+        [
+          342,
+          602
+        ]
+      ],
+      "precision": 0.9571,
+      "recall": 0.6377,
+      "f1": 0.7654
+    },
+    "rollout_sampled_road": {
+      "matrix": [
+        [
+          685,
+          0
+        ],
+        [
+          353,
+          626
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 0.6394,
+      "f1": 0.7801
+    },
+    "rollout_shapely_road": {
+      "matrix": [
+        [
+          680,
+          0
+        ],
+        [
+          355,
+          629
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 0.6392,
+      "f1": 0.7799
+    }
   }
 }

@@ -70,6 +70,9 @@ class MonitorConfig:
 
     ego_reference: str = "center"
 
+    # Require the entire ego box to stay in the buffered union at each predicted step.
+    full_footprint: bool = True
+
     def __post_init__(self) -> None:
         if self.ego_reference not in ("center", "rear_axle"):
             raise ValueError("ego_reference must be 'center' or 'rear_axle'")
@@ -93,5 +96,6 @@ class MonitorConfig:
             candidate_check_kinematics=False,
             candidate_extra_padding=0.1,
             road_tolerance=0.15,
+            full_footprint=False,
             enable_rear_escape=True,
         )

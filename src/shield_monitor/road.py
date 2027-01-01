@@ -6,10 +6,11 @@ import numpy as np
 
 from .collision import box_corners
 from .config import MonitorConfig
+from .footprint import crossings
 from .rollout import Rollout
 from .types import Violation
 
-_POINT_NAMES = ["center", "front_left", "front_right", "rear_right", "rear_left"]
+_POINT_NAMES = ["center", "front_left", "front_right", "rear_right", "rear_left", "footprint"]
 
 
 def point_in_polygon(points: np.ndarray, polygon: np.ndarray) -> np.ndarray:
@@ -63,8 +64,24 @@ def points_inside(points: np.ndarray, polygons: list[np.ndarray], tolerance: flo
     return inside
 
 
+def _failures(pts, polys, cfg):
+    tolerance = cfg.road_tolerance
+    if cfg.full_footprint:
+        # Include points exactly on an edge even at zero tolerance.
+        tolerance = max(tolerance, 1e-9)
+    bad = ~points_inside(pts.reshape(-1, 2), polys, tolerance).reshape(-1, 5)
+    if not cfg.full_footprint:
+        return bad
+    # A later step cannot change the first violation or candidate rejection.
+    failed = bad.any(1).reshape(-1, cfg.horizon_steps)
+    eligible = ~np.maximum.accumulate(failed, axis=1).ravel()
+    extra = np.zeros(len(pts), dtype=bool)
+    extra[eligible] = crossings(pts[eligible, 1:], polys, cfg.road_tolerance, points_inside)
+    return np.column_stack((bad, extra))
+
+
 def check_road(rollout: Rollout, polygons: list[np.ndarray], cfg: MonitorConfig) -> Violation | None:
-    """Check the ego center and all four corners of every predicted pose against the road."""
+    """Report the earliest predicted road departure."""
     polys = [np.asarray(p, dtype=np.float64).reshape(-1, 2) for p in polygons]
     polys = [p for p in polys if len(p) >= 3]
     if not polys:
@@ -79,8 +96,7 @@ def check_road(rollout: Rollout, polygons: list[np.ndarray], cfg: MonitorConfig)
         np.full(horizon, cfg.ego_width),
     )
     pts = np.concatenate([ego_c[:, None, :], corners], axis=1)  # (H, 5, 2)
-    inside = points_inside(pts.reshape(-1, 2), polys, cfg.road_tolerance).reshape(horizon, 5)
-    bad = ~inside
+    bad = _failures(pts, polys, cfg)
     if not bad.any():
         return None
     first_step = int(np.argmax(bad.any(axis=1))) + 1
@@ -99,7 +115,7 @@ def check_road_batch(
     """Per-candidate off-road flags for a batch of rollouts.
 
     ``centers`` is ``(C, H, 2)`` and ``headings`` is ``(C, H)`` (predicted poses, steps 1..H).
-    Returns a ``(C,)`` bool array, True where the ego center or any corner leaves the road."""
+    Returns a ``(C,)`` bool array, True where the ego leaves the road."""
     polys = [np.asarray(p, dtype=np.float64).reshape(-1, 2) for p in polygons]
     polys = [p for p in polys if len(p) >= 3]
     c = centers.shape[0]
@@ -113,6 +129,5 @@ def check_road_batch(
         np.full(c * horizon, cfg.ego_width),
     ).reshape(c, horizon, 4, 2)
     pts = np.concatenate([centers[:, :, None, :], corners], axis=2)  # (C, H, 5, 2)
-    inside = points_inside(pts.reshape(-1, 2), polys, cfg.road_tolerance).reshape(c, horizon, 5)
-    bad = ~inside
-    return bad.any(axis=(1, 2))
+    bad = _failures(pts.reshape(-1, 5, 2), polys, cfg)
+    return bad.any(axis=1).reshape(c, horizon).any(axis=1)

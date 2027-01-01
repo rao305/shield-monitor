@@ -1,4 +1,4 @@
-"""Score installed shield-monitor against 2018b XML tracks and native CommonRoad DC."""
+"""Score shield-monitor against 2018b XML tracks and native CommonRoad DC."""
 
 import json
 import sys
@@ -101,8 +101,8 @@ def logged_predictor(future):
     return predict
 
 
-def evaluate(p, size, agents, future, road):
-    cfg = MonitorConfig(ego_length=size[0], ego_width=size[1], enable_fallback=False)
+def evaluate(p, size, agents, future, road, **options):
+    cfg = MonitorConfig(ego_length=size[0], ego_width=size[1], enable_fallback=False, **options)
     ego = EgoState(*p[0])
     args = ego, Trajectory(points=p[1:]), agents, road
     logged = Monitor(cfg, predictor=logged_predictor(future))
@@ -213,7 +213,11 @@ def scenario(path):
         future = np.array(predictions).transpose(1, 0, 2) if agents else None
         for p in plans(ego[start : start + 31]):
             counts["plans"] += 1
-            verdict, run, cfg, args = evaluate(p, size, agents, future, road)
+            verdict, run, cfg, args = evaluate(
+                p, size, agents, future, road, full_footprint=True
+            )
+            sampled = Monitor(replace(cfg, full_footprint=False), logged_predictor(future))
+            sampled_road = labels(sampled.check(*args))[1]
             logged = labels(verdict)
             counts["logged_unsafe"] += int(not verdict.ok)
             cv = labels(Monitor(cfg).check(*args))
@@ -236,6 +240,7 @@ def scenario(path):
                 ("input", reference, input_exact),
                 ("rollout", actual, run_exact),
             ]:
+                counts[view + "_sampled", int(target[1]) * 2 + int(sampled_road)] += 1
                 counts[view + "_unsafe"] += int(any(target))
                 counts[view + "_dc_shapely_differences"] += int(exact != target[1])
                 counts[view + "_shapely", int(exact) * 2 + int(logged[1])] += 1
@@ -305,7 +310,10 @@ if __name__ == "__main__":
             )
         }
     for view in ("input", "rollout"):
+        data[view + "_sampled_road"] = score(
+            *(totals[view + "_sampled", i] for i in range(4))
+        )
         key = view + "_shapely"
         data[key + "_road"] = score(*(totals[key, i] for i in range(4)))
-    save("commonroad", data)
+    save("commonroad_full_footprint", data)
     print(OUTPUT)

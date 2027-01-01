@@ -1,15 +1,36 @@
-# Verdict accuracy at 0189813
+# Third-party verdict accuracy
 
-From the repository root, run these in order. Both score the installed package in
-`.venv-acc` on CPU and update [one aggregate file](../examples/third_party_accuracy_results.json).
-MetaDrive 0.5.0 runs in a separate Python 3.11 process to read its bundled demos.
+Run from the repository root. CommonRoad uses the checkout via `PYTHONPATH=src`.
+MetaDrive uses the installed package and runs its demos in a separate Python 3.11
+process. Both update [the aggregate results](../examples/third_party_accuracy_results.json).
 
 ```sh
-../.venv-acc/bin/python examples/commonroad_accuracy.py ../commonroad-scenarios/scenarios
+PYTHONPATH=src ../.venv-acc/bin/python examples/commonroad_accuracy.py ../commonroad-scenarios/scenarios
 ../.venv-acc/bin/python examples/metadrive_accuracy.py ../.venv-metadrive/bin/python
 ```
 
-## CommonRoad
+## CommonRoad road containment comparison
+
+The rerun used the same 144 scenarios and 1,664 plans described below. We verified
+that version 0.1.0 loaded from `src/shield_monitor/__init__.py` on the footprint
+branch based on `ff78d50`. Both modes used 0.25 m tolerance. The JSON keeps the
+original `commonroad` results and adds `commonroad_full_footprint`, including
+`input_sampled_road` and `rollout_sampled_road` for paired comparisons.
+
+| DC reference | Mode | Precision | Recall | F1 | TN / FP / FN / TP |
+|---|---|---:|---:|---:|---|
+| Input | Sampling | .9569 | .6379 | .7655 | 698 / 27 / 340 / 599 |
+| Input | Full footprint | .9571 | .6411 | .7679 | 698 / 27 / 337 / 602 |
+| Rollout | Sampling | 1.0000 | .6394 | .7801 | 685 / 0 / 353 / 626 |
+| Rollout | Full footprint | 1.0000 | .6425 | .7823 | 685 / 0 / 350 / 629 |
+
+The branch includes the initial speed cap fix, so rollout truth differs from the
+historical run (979 road positives here, 981 below). Full containment caught
+three more departures with no additional false positives. At zero tolerance it
+caught 346 of the remaining 350 misses. Separately, 238 of those 350 fit inside
+a 1 cm buffer. These diagnostics overlap.
+
+## CommonRoad baseline at 0189813
 
 The [2019 mirror](https://github.com/LiaoZeguang/commonroad-scenarios/tree/93dd4a7/scenarios)
 has 183 scenario XMLs plus a separate documentation example. Fourteen lack trajectories
@@ -74,7 +95,7 @@ usually keeps executed motion within bounds. All 72 rollout proxy positives bega
 above the 25 m/s speed cap. Low proxy precision therefore does not establish a
 command-check defect.
 
-## MetaDrive ScenarioEnv
+## MetaDrive ScenarioEnv at 0189813
 
 We read the first three Waymo and eight nuScenes indices after headless resets.
 Every valid three-second window uses logged human motion, with no simulated

@@ -6,6 +6,7 @@ Measures a passing plan and a plan that triggers the fallback lattice, printing 
 Run from the repo root: ``python benchmarks/latency.py``
 """
 
+import argparse
 import time
 
 import numpy as np
@@ -18,7 +19,7 @@ RUNS = 1000
 def build_scenario(blocked: bool):
     cfg = MonitorConfig()
     horizon = cfg.horizon_steps
-    xs = cfg.rear_to_center + 1.0 * np.arange(1, horizon + 1)
+    xs = 10.0 * cfg.dt * np.arange(1, horizon + 1)
     traj = Trajectory(points=np.column_stack([xs, np.zeros(horizon)]))
     road = Road(
         polygons=[np.array([[-50.0, -50.0], [200.0, -50.0], [200.0, 50.0], [-50.0, 50.0]])]
@@ -57,7 +58,10 @@ def measure(monitor, ego, traj, agents, road, runs=RUNS):
 
 
 def main():
-    monitor = Monitor()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--full-footprint", action=argparse.BooleanOptionalAction,
+                        default=MonitorConfig().full_footprint)
+    monitor = Monitor(MonitorConfig(full_footprint=parser.parse_args().full_footprint))
 
     passing = build_scenario(blocked=False)
     blocked = build_scenario(blocked=True)

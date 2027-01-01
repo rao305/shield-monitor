@@ -30,6 +30,46 @@ This option affects only `ego_state`.
   fallback candidates; when omitted, the planned waypoints (or a straight line along the
   ego heading for control inputs) are used.
 
+## Road containment
+
+`MonitorConfig(full_footprint=True)` checks the entire oriented ego rectangle
+at each predicted step for proposals and fallback candidates. Touching and
+overlapping road polygons form one drivable union. Leave gaps between polygons
+to represent holes. Every polygon adds drivable area regardless of winding.
+The check covers individual poses and does not sweep between steps.
+
+Each point of the box must lie in the union or within `road_tolerance` meters
+of it (Euclidean distance, default 0.25). Boundary contact counts as inside.
+For example, a straight 0.4 m gap closes at 0.2 m tolerance because both
+edges contribute. Use `road_tolerance=0` to reject crossings of such gaps.
+The NumPy check splits offset edges and round vertex arcs at intersections
+and tests both sides inside the box, ignoring internal lane seams. It uses
+a small numerical margin for floating-point boundary contact.
+
+Set `full_footprint=False` to restore the original center and four corner
+samples. This is also the setting in `shield_av_compat()`. Sampling can miss
+a notch between corners or a hole entirely inside the box. In full mode,
+a departure missed by all five samples reports `details["corner"] = "footprint"`.
+
+### Latency
+
+Run `PYTHONPATH=src ../.venv/bin/python benchmarks/latency.py` with
+`--no-full-footprint` or `--full-footprint`. Each cell gives median / p95
+in milliseconds over 1,000 checks after warmup. Both plans use center-referenced waypoints at
+10 m/s. The previous rear-axle offset triggered an acceleration violation
+even on the passing path.
+
+| Mode | Path | Run 1 | Run 2 | Run 3 |
+|---|---|---:|---:|---:|
+| Off | Passing | 0.513 / 0.776 | 0.500 / 0.550 | 0.507 / 0.603 |
+| Off | Fallback | 5.993 / 6.906 | 5.979 / 6.394 | 6.010 / 6.268 |
+| On | Passing | 0.570 / 0.653 | 0.606 / 1.289 | 0.559 / 0.611 |
+| On | Fallback | 6.315 / 6.498 | 6.355 / 7.665 | 6.354 / 6.993 |
+
+Full containment defaults on because all three fallback p95 values stayed
+below 10 ms. The benchmark uses one large rectangle with distant edges.
+Nearby edges and dense lane networks require more intersection tests.
+
 ## Result
 
 `Monitor.check(...)` returns a `Verdict` with `ok`, `violations`, `fallback_trajectory`,
