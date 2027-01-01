@@ -27,7 +27,10 @@ from shield_monitor.monitor import _kinematic_violations  # noqa: E402
 from shield_monitor.road import check_road  # noqa: E402
 from shield_monitor.rollout import rollout_controls, rollout_trajectory  # noqa: E402
 
-CFG = MonitorConfig()
+# shield_plan's check_kinematics defaults to 0.5 / 0.02 tolerance; shield_monitor's defaults
+# are 0.0 (exact limits), so set the reference tolerances explicitly to keep the comparison
+# meaningful.
+CFG = MonitorConfig(accel_tolerance=0.5, steer_tolerance=0.02)
 H = CFG.horizon_steps
 
 

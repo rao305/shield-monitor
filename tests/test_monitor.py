@@ -50,11 +50,37 @@ def test_rear_end_lead_vehicle_caught():
 
 def test_rear_end_from_behind_still_reported():
     # An agent closing in from behind is a "rear threat" that shield_plan would ignore;
-    # shield_monitor must report every overlap.
+    # shield_monitor must report every overlap by default.
     ego = EgoState(x=0.0, y=0.0, heading=0.0, speed=10.0)
     chaser = Agent(x=-18.0, y=0.0, heading=0.0, vx=15.0, vy=0.0)
     verdict = Monitor().check(ego, straight_traj(), [chaser], big_road())
     assert "collision" in types(verdict)
+
+
+def test_ignore_rear_hits_suppresses_rear_only_but_not_front():
+    ego = EgoState(x=0.0, y=0.0, heading=0.0, speed=10.0)
+    traj = straight_traj()
+    chaser = Agent(x=-18.0, y=0.0, heading=0.0, vx=15.0, vy=0.0)
+
+    # Reported by default.
+    assert "collision" in types(Monitor().check(ego, traj, [chaser], big_road()))
+
+    # A rear-only hit is ignored when the flag is set.
+    rear_cfg = MonitorConfig(ignore_rear_hits=True)
+    assert "collision" not in types(Monitor(rear_cfg).check(ego, traj, [chaser], big_road()))
+
+    # A front collision is still reported with the flag set.
+    head_on = Agent(x=15.0, y=0.0, heading=np.pi, vx=-8.0, vy=0.0)
+    assert "collision" in types(Monitor(rear_cfg).check(ego, traj, [head_on], big_road()))
+
+
+def test_default_limits_are_exact():
+    ego = EgoState(x=0.0, y=0.0, heading=0.0, speed=5.0)
+    steer_ctrl = Trajectory(controls=np.column_stack([np.zeros(H), np.full(H, 0.61)]))
+    assert "steer_limit" in types(Monitor().check(ego, steer_ctrl, None, None))
+
+    accel_ctrl = Trajectory(controls=np.column_stack([np.full(H, 4.2), np.zeros(H)]))
+    assert "accel_limit" in types(Monitor().check(ego, accel_ctrl, None, None))
 
 
 def test_padding_growth_flags_late_lateral_pass():
