@@ -15,6 +15,11 @@ a waypoint or a control command. For a plan of H steps, use one of these formats
 Waypoints describe the vehicle's box center. Row `i` targets step `i + 1`.
 The bicycle model integrates controls directly.
 
+The supported speed range is 0 to `MonitorConfig.max_speed` (default 25 m/s).
+If the initial speed exceeds that range, the waypoint rollout uses the initial
+speed as its ceiling to avoid an artificial drop on the first step. Control
+rollouts still cap speed at `max_speed` after each step.
+
 ## Other inputs
 
 - `ego_state` gives the box-center pose and speed by default. For a rear-axle

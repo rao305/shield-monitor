@@ -129,6 +129,8 @@ def rollout_trajectory(state: EgoState, trajectory: np.ndarray, cfg: MonitorConf
     path_len = float(seg.sum())
 
     x, y, h, v, delta = state.x, state.y, state.heading, state.speed, state.steering
+    # Avoid creating tracking errors by forcing an above-cap start down in one step.
+    speed_cap = max(cfg.max_speed, state.speed)
     acc_out = out.accel_cmd
     steer_out = out.steer_cmd
     cen = out.center
@@ -180,7 +182,7 @@ def rollout_trajectory(state: EgoState, trajectory: np.ndarray, cfg: MonitorConf
         x = x + v * cos_h * dt
         y = y + v * sin_h * dt
         h = float(wrap_angle(h + v * math.tan(delta) / cfg.wheelbase * dt))
-        v = min(max(v + a * dt, 0.0), cfg.max_speed)
+        v = min(max(v + a * dt, 0.0), speed_cap)
         cen[k + 1, 0] = x + cfg.rear_to_center * math.cos(h)
         cen[k + 1, 1] = y + cfg.rear_to_center * math.sin(h)
         out.heading[k + 1] = h

@@ -74,6 +74,22 @@ def test_ignore_rear_hits_suppresses_rear_only_but_not_front():
     assert "collision" in types(Monitor(rear_cfg).check(ego, traj, [head_on], big_road()))
 
 
+@pytest.mark.parametrize(
+    "plan", [straight_traj(spacing=30.0 * DT), Trajectory(controls=np.zeros((H, 2)))],
+    ids=["waypoints", "controls"],
+)
+def test_constant_speed_above_cap_passes(plan):
+    ego = EgoState(x=0.0, y=0.0, heading=0.0, speed=30.0)
+    assert Monitor().check(ego, plan, None, None).ok
+
+
+@pytest.mark.parametrize("speed", [29.0, 31.0])
+def test_above_cap_start_still_checks_waypoint_acceleration(speed):
+    ego = EgoState(x=0.0, y=0.0, heading=0.0, speed=30.0)
+    verdict = Monitor().check(ego, straight_traj(spacing=speed * DT), None, None)
+    assert "accel_limit" in types(verdict)
+
+
 def test_default_limits_are_exact():
     ego = EgoState(x=0.0, y=0.0, heading=0.0, speed=5.0)
     steer_ctrl = Trajectory(controls=np.column_stack([np.zeros(H), np.full(H, 0.61)]))
