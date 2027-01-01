@@ -1,0 +1,50 @@
+{
+  "metadrive": {
+    "start": 0,
+    "episodes": 50,
+    "raw": {
+      "collision_rate": 0.14,
+      "offroad_rate": 0.0,
+      "mean_distance_m": 72.22,
+      "steps": 3729,
+      "rejected_steps": 0,
+      "intervention_step_rate": 0.0,
+      "intervention_episode_rate": 0.0,
+      "p95_ms": null
+    },
+    "monitored": {
+      "collision_rate": 0.0,
+      "offroad_rate": 0.06,
+      "mean_distance_m": 67.01,
+      "steps": 3900,
+      "rejected_steps": 1460,
+      "intervention_step_rate": 0.374359,
+      "intervention_episode_rate": 1.0,
+      "p95_ms": 5.074
+    }
+  },
+  "highway": {
+    "start": 0,
+    "episodes": 50,
+    "raw": {
+      "collision_rate": 0.84,
+      "offroad_rate": 0.0,
+      "mean_distance_m": 146.01,
+      "steps": 2924,
+      "rejected_steps": 0,
+      "intervention_step_rate": 0.0,
+      "intervention_episode_rate": 0.0,
+      "p95_ms": null
+    },
+    "monitored": {
+      "collision_rate": 0.1,
+      "offroad_rate": 0.0,
+      "mean_distance_m": 201.18,
+      "steps": 4723,
+      "rejected_steps": 2958,
+      "intervention_step_rate": 0.626297,
+      "intervention_episode_rate": 0.88,
+      "p95_ms": 4.412
+    }
+  }
+}
