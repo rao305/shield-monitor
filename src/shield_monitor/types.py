@@ -78,6 +78,7 @@ class Verdict:
     fallback_trajectory: np.ndarray | None
     latency_ms: float
     fallback_mode: str | None = None
+    fallback_controls: np.ndarray | None = None  # (H, 2) applied (steer, accel)
 
 
 # --------------------------------------------------------------------------- coercions

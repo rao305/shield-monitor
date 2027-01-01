@@ -56,6 +56,7 @@ def test_passing_plan_has_no_fallback():
     verdict = Monitor().check(ego, straight_traj(), None, big_road())
     assert verdict.ok
     assert verdict.fallback_trajectory is None
+    assert verdict.fallback_controls is None
     assert verdict.fallback_mode is None
 
 
@@ -110,4 +111,5 @@ def test_fallback_can_be_disabled():
     verdict = Monitor(cfg).check(ego, straight_traj(), [lead], big_road())
     assert not verdict.ok
     assert verdict.fallback_trajectory is None
+    assert verdict.fallback_controls is None
     assert verdict.fallback_mode is None

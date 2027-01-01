@@ -58,10 +58,9 @@ roads aligned with +x. It would need to change for bends or junctions.
   in `Trajectory(controls=...)` with acceleration first. A bare two-column
   array means XY waypoints. Holding steering for three seconds can predict
   departures that a feedback controller would correct.
-* The verdict returns rolled states without actuator commands. On rejection
-  the wrapper recovers acceleration and steering from the first speed and
-  wrapped heading changes, then replans next tick. At rest it uses zero
-  steering. Both `lattice_safe` and `min_risk` are executed when returned.
+* The wrapper takes the first applied `(steer, accel)` command from
+  `verdict.fallback_controls`, returns it in acceleration-first order,
+  and replans next tick. Both `lattice_safe` and `min_risk` are executed when returned.
   Minimum risk can still involve a collision. Saturation, tire physics and
   traffic responses can also change the outcome.
 

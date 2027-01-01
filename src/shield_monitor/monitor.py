@@ -84,6 +84,18 @@ def _kinematic_flags(batch: BatchRollout, cfg: MonitorConfig) -> np.ndarray:
     return (accel_bad | steer_bad).any(axis=1)
 
 
+def _candidate_output(
+    batch: BatchRollout, index: int, cfg: MonitorConfig
+) -> tuple[np.ndarray, np.ndarray]:
+    """Pair each predicted box-center state with the command that produced it."""
+    trajectory = np.column_stack(
+        [batch.center[index, 1:], batch.heading[index, 1:], batch.speed[index, 1:]]
+    )
+    accel = np.clip(batch.accel_cmd[index], -cfg.max_accel, cfg.max_accel)
+    controls = np.column_stack([batch.steering[index, 1:], accel])
+    return trajectory, controls
+
+
 class Monitor:
     """Rolls a proposed plan and checks it for collisions, road departures, and bad commands."""
 
@@ -138,15 +150,17 @@ class Monitor:
                 return Verdict(
                     ok=True,
                     violations=[],
-                    fallback_trajectory=escape,
+                    fallback_trajectory=escape[0],
+                    fallback_controls=escape[1],
                     latency_ms=latency_ms,
                     fallback_mode="rear_escape",
                 )
 
         fallback_trajectory = None
+        fallback_controls = None
         fallback_mode = None
         if violations and cfg.enable_fallback:
-            fallback_trajectory, fallback_mode = self._fallback(
+            fallback_trajectory, fallback_controls, fallback_mode = self._fallback(
                 state, rollout, mode, payload, agent_list, prediction, polygons, centerline, cfg
             )
 
@@ -156,6 +170,7 @@ class Monitor:
             violations=violations,
             fallback_trajectory=fallback_trajectory,
             latency_ms=latency_ms,
+            fallback_controls=fallback_controls,
             fallback_mode=fallback_mode,
         )
 
@@ -170,12 +185,8 @@ class Monitor:
         polygons,
         centerline,
         cfg: MonitorConfig,
-    ) -> tuple[np.ndarray | None, str]:
-        """Build, roll, check, and score the lattice candidates.
-
-        Returns the chosen candidate rollout as an ``(H, 4)`` ``[x, y, heading, speed]`` array
-        of box centers, plus the fallback mode (``"lattice_safe"`` or ``"min_risk"``).
-        """
+    ) -> tuple[np.ndarray, np.ndarray, str]:
+        """Return the selected lattice trajectory, applied controls, and fallback mode."""
         path = reference_path(mode, payload, state, cfg, centerline)
         centers, speeds, specs = build_lattice(state, rollout, path, cfg)
         batch = track_reference_batch(state, centers, speeds, cfg)
@@ -217,10 +228,8 @@ class Monitor:
             best = int(np.argmax(score))
             mode_label = "min_risk"
 
-        traj = np.column_stack(
-            [batch.center[best, 1:], batch.heading[best, 1:], batch.speed[best, 1:]]
-        )
-        return traj, mode_label
+        trajectory, controls = _candidate_output(batch, best, cfg)
+        return trajectory, controls, mode_label
 
     def _rear_threat(
         self,
@@ -275,12 +284,8 @@ class Monitor:
         polygons,
         centerline,
         cfg: MonitorConfig,
-    ) -> np.ndarray | None:
-        """Strongest verified-safe accelerating candidate, used to pull away from a rear threat.
-
-        Returns the chosen escape rollout as an ``(H, 4)`` array of box centers, or ``None``
-        when no accelerating candidate is collision-free and on the road.
-        """
+    ) -> tuple[np.ndarray, np.ndarray] | None:
+        """Return the strongest safe escape trajectory and applied controls, if available."""
         path = reference_path(mode, payload, state, cfg, centerline)
         centers, speeds, specs = build_lattice(state, rollout, path, cfg)
         idx = [i for i, (p, _) in enumerate(specs) if p is not None and p > 0.0]
@@ -296,9 +301,7 @@ class Monitor:
             return None
         safe_idx = np.flatnonzero(safe)
         pick = int(safe_idx[int(np.argmax([specs[idx[i]][0] for i in safe_idx]))])
-        return np.column_stack(
-            [batch.center[pick, 1:], batch.heading[pick, 1:], batch.speed[pick, 1:]]
-        )
+        return _candidate_output(batch, pick, cfg)
 
     def _lattice_costs(self, batch: BatchRollout, rollout: Rollout, path, specs, safe) -> np.ndarray:
         """Cost of each passing candidate: proximity to the proposal, progress, lateral offset,

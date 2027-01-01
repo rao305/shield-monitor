@@ -89,7 +89,7 @@ Local `python benchmarks/latency.py` run with 10 agents and 1,000 checks per pat
 ### Result
 
 `Monitor.check(...)` returns a `Verdict` with `ok`, `violations`, `fallback_trajectory`,
-and `latency_ms`. Each `Violation` has a `type` (`"collision"`, `"road_boundary"`,
+`fallback_controls`, `fallback_mode`, and `latency_ms`. Each `Violation` has a `type` (`"collision"`, `"road_boundary"`,
 `"steer_limit"`, `"accel_limit"`), the 1-based predicted `step` it first occurs at,
 `time`, and a `details` dict. `ok` and `violations` always describe the plan.
 
@@ -99,9 +99,15 @@ escapes on the centerline). `fallback_trajectory` is then the selected candidate
 motion as an `(H, 4)` array of `[x, y, heading, speed]` box-center waypoints, and
 `fallback_mode` is `"lattice_safe"` (the lowest-cost passing candidate) or `"min_risk"`
 (the minimum-risk maneuver when no candidate passes: latest first collision, largest
-clearance, staying on-road, preferring the centerline). By default, when the plan passes, both fields
-remain `None`. With `enable_rear_escape=True`, a closing rear agent can trigger a
+clearance, staying on-road, preferring the centerline). All three fallback fields are
+`None` when there is no fallback. With `enable_rear_escape=True`, a closing rear agent can trigger a
 `"rear_escape"` fallback even when `ok` is `True`.
+
+`fallback_controls` is an `(H, 2)` array of applied `(steer, accel)` commands in
+radians and m/s² after clipping and steering-rate limiting. Starting from the current
+ego state, command `k` produces `fallback_trajectory[k]` at step `k + 1`.
+To replay through `Trajectory(controls=...)`, reverse the columns with
+`verdict.fallback_controls[:, ::-1]` because inputs take acceleration first.
 
 Kinematic limits are exact by default: `max_steer = 0.6` rad and `max_accel = 4.0` m/s²,
 with `accel_tolerance` / `steer_tolerance` defaulting to `0.0` (set them to opt in to

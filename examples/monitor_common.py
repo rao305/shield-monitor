@@ -35,16 +35,12 @@ class Shield:
         start = perf_counter()
         verdict = self.monitor.check(ego, plan, agents, road)
         self.times.append((perf_counter() - start) * 1000)
-        if verdict.ok:
+        if not verdict.ok:
+            self.rejections += 1
+        if verdict.fallback_controls is None:
             return action
-        self.rejections += 1
-        if verdict.fallback_trajectory is None:
-            return action
-        # Invert the first bicycle step. At rest yaw gives no steering information.
-        _, _, yaw, v = verdict.fallback_trajectory[0]
-        turn = (yaw - heading + math.pi) % (2 * math.pi) - math.pi
-        delta = math.atan(cfg.wheelbase * turn / (speed * cfg.dt)) if speed > 0.01 else 0
-        return (v - speed) / cfg.dt, delta
+        steer, accel = verdict.fallback_controls[0]
+        return accel, steer
 
 
 def evaluate(make_env, episode):
