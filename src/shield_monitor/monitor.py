@@ -7,7 +7,7 @@ import time
 import numpy as np
 
 from .collision import (
-    check_collision,
+    check_collision_details,
     check_collisions_batch,
     predict_constant_velocity,
     predictor_output,
@@ -107,7 +107,7 @@ class Monitor:
 
         agent_list = as_agents(agents)
         prediction = predictor_output(agent_list, self.predictor, cfg) if agent_list else None
-        collision = check_collision(
+        collision, rear_only, min_gap = check_collision_details(
             rollout,
             agent_list,
             self.predictor,
@@ -125,6 +125,23 @@ class Monitor:
                 violations.append(off_road)
 
         violations.extend(_kinematic_violations(rollout, cfg))
+
+        # an otherwise-safe proposal with a rear threat may pull away instead of staying put.
+        if cfg.enable_rear_escape and not violations and self._rear_threat(
+            state, rollout, agent_list, collision, rear_only, min_gap, cfg
+        ):
+            escape = self._escape_from_rear(
+                state, rollout, mode, payload, agent_list, prediction, polygons, centerline, cfg
+            )
+            if escape is not None:
+                latency_ms = (time.perf_counter() - start) * 1000.0
+                return Verdict(
+                    ok=True,
+                    violations=[],
+                    fallback_trajectory=escape,
+                    latency_ms=latency_ms,
+                    fallback_mode="rear_escape",
+                )
 
         fallback_trajectory = None
         fallback_mode = None
@@ -163,7 +180,13 @@ class Monitor:
         centers, speeds, specs = build_lattice(state, rollout, path, cfg)
         batch = track_reference_batch(state, centers, speeds, cfg)
 
-        col = check_collisions_batch(batch, agent_list, cfg, prediction=prediction)
+        if cfg.candidate_extra_padding > 0.0 and agent_list:
+            cand_prediction = predictor_output(
+                agent_list, self.predictor, cfg, extra_padding=cfg.candidate_extra_padding
+            )
+        else:
+            cand_prediction = prediction
+        col = check_collisions_batch(batch, agent_list, cfg, prediction=cand_prediction)
         collision = col.collision.copy()
         if cfg.ignore_rear_hits:
             collision &= ~col.rear_only
@@ -172,8 +195,11 @@ class Monitor:
             off_road = check_road_batch(batch.center[:, 1:], batch.heading[:, 1:], polygons, cfg)
         else:
             off_road = np.zeros(len(specs), dtype=bool)
-        kin_bad = _kinematic_flags(batch, cfg)
-        safe = ~collision & ~off_road & ~kin_bad
+        if cfg.candidate_check_kinematics:
+            kin_bad = _kinematic_flags(batch, cfg)
+            safe = ~collision & ~off_road & ~kin_bad
+        else:
+            safe = ~collision & ~off_road
 
         if safe.any():
             cost = self._lattice_costs(batch, rollout, path, specs, safe)
@@ -195,6 +221,84 @@ class Monitor:
             [batch.center[best, 1:], batch.heading[best, 1:], batch.speed[best, 1:]]
         )
         return traj, mode_label
+
+    def _rear_threat(
+        self,
+        state,
+        rollout: Rollout,
+        agent_list,
+        collision,
+        rear_only: bool,
+        min_gap: float,
+        cfg: MonitorConfig,
+    ) -> bool:
+        """Whether the otherwise-safe proposal faces a rear threat.
+
+        Mirrors ``shield_plan``'s rear-threat detection: a rear-only predicted contact, or a
+        closing rear agent within ``rear_gap_trigger_m`` when rear hits are ignored.
+        """
+        if not agent_list:
+            return False
+        raw_collision = collision is not None or rear_only
+        if not raw_collision:
+            return min_gap < cfg.rear_gap_trigger_m and self._rear_agent_closing(state, rollout, agent_list)
+        return rear_only
+
+    def _rear_agent_closing(self, state, rollout: Rollout, agent_list) -> bool:
+        """True when an agent behind the ego is closing the gap along the ego heading."""
+        cfg = self.config
+        ego = np.asarray(rollout.center[0], dtype=np.float64)
+        h = float(state.heading)
+        fwd = np.array([np.cos(h), np.sin(h)])
+        speed = float(state.speed)
+        for a in agent_list:
+            rel = np.array([a.x, a.y]) - ego
+            lon = float(rel @ fwd)
+            lat = float(-rel[0] * fwd[1] + rel[1] * fwd[0])
+            if lon >= -0.5 * cfg.ego_length or abs(lat) > 2.5:
+                continue
+            vx = a.vx if np.isfinite(a.vx) else 0.0
+            vy = a.vy if np.isfinite(a.vy) else 0.0
+            closing = float(vx * fwd[0] + vy * fwd[1]) - speed
+            if closing > 0.1 and np.hypot(rel[0], rel[1]) < 15.0:
+                return True
+        return False
+
+    def _escape_from_rear(
+        self,
+        state,
+        rollout: Rollout,
+        mode: str,
+        payload,
+        agent_list,
+        prediction,
+        polygons,
+        centerline,
+        cfg: MonitorConfig,
+    ) -> np.ndarray | None:
+        """Strongest verified-safe accelerating candidate, used to pull away from a rear threat.
+
+        Returns the chosen escape rollout as an ``(H, 4)`` array of box centers, or ``None``
+        when no accelerating candidate is collision-free and on the road.
+        """
+        path = reference_path(mode, payload, state, cfg, centerline)
+        centers, speeds, specs = build_lattice(state, rollout, path, cfg)
+        idx = [i for i, (p, _) in enumerate(specs) if p is not None and p > 0.0]
+        if not idx:
+            return None
+        batch = track_reference_batch(state, centers[idx], speeds[idx], cfg)
+        col = check_collisions_batch(batch, agent_list, cfg, prediction=prediction)
+        safe = ~col.collision
+        if polygons is not None:
+            off_road = check_road_batch(batch.center[:, 1:], batch.heading[:, 1:], polygons, cfg)
+            safe &= ~off_road
+        if not safe.any():
+            return None
+        safe_idx = np.flatnonzero(safe)
+        pick = int(safe_idx[int(np.argmax([specs[idx[i]][0] for i in safe_idx]))])
+        return np.column_stack(
+            [batch.center[pick, 1:], batch.heading[pick, 1:], batch.speed[pick, 1:]]
+        )
 
     def _lattice_costs(self, batch: BatchRollout, rollout: Rollout, path, specs, safe) -> np.ndarray:
         """Cost of each passing candidate: proximity to the proposal, progress, lateral offset,

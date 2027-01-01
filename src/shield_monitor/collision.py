@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -98,8 +99,15 @@ class AgentPrediction:
     radius: np.ndarray  # (A,)
 
 
-def predictor_output(agents: list[Agent], predictor, cfg: MonitorConfig) -> AgentPrediction:
-    """Run ``predictor`` and build padded predicted agent boxes."""
+def predictor_output(
+    agents: list[Agent], predictor, cfg: MonitorConfig, extra_padding: float = 0.0
+) -> AgentPrediction:
+    """Run ``predictor`` and build padded predicted agent boxes.
+
+    ``extra_padding`` is added to ``collision_padding``; it lets callers inflate the agent
+    boxes more for fallback candidates than for the proposal (shield_plan's
+    ``candidate_extra_inflation_m``).
+    """
     horizon = int(cfg.horizon_steps)
     pred = predictor(agents, horizon, cfg.dt)
     if isinstance(pred, tuple):
@@ -117,7 +125,7 @@ def predictor_output(agents: list[Agent], predictor, cfg: MonitorConfig) -> Agen
         headings = headings.reshape(horizon, len(agents))
 
     steps = np.arange(1, horizon + 1, dtype=np.float64) * cfg.dt
-    pad = cfg.collision_padding + cfg.collision_padding_growth * steps
+    pad = cfg.collision_padding + extra_padding + cfg.collision_padding_growth * steps
     lengths = np.asarray([a.length for a in agents], dtype=np.float64)
     widths = np.asarray([a.width for a in agents], dtype=np.float64)
     padded_len = lengths[None, :] + pad[:, None]
@@ -203,6 +211,44 @@ def _collision_batch(
     return CollisionBatch(collision, rear_only, first_step, first_agent, min_gap)
 
 
+def check_collision_details(
+    rollout: Rollout,
+    agents: list[Agent],
+    predictor,
+    cfg: MonitorConfig,
+    ignore_rear_hits: bool = False,
+    prediction: AgentPrediction | None = None,
+) -> tuple[Violation | None, bool, float]:
+    """Collision verdict for one rollout, plus ``(rear_only, min_gap)``.
+
+    When ``ignore_rear_hits`` is True, a rear-only overlap is not reported as a violation
+    (braking cannot prevent it), but ``rear_only`` is still returned so the caller can act on
+    the rear threat. ``min_gap`` is the minimum separating-axis gap over the horizon (``inf``
+    when no agent is present).
+    """
+    if not agents:
+        return None, False, math.inf
+    if prediction is None:
+        prediction = predictor_output(agents, predictor, cfg)
+    batch = _collision_batch(
+        rollout.center[1:][None],
+        rollout.heading[1:][None],
+        prediction,
+        cfg.ego_length,
+        cfg.ego_width,
+    )
+    collision = bool(batch.collision[0])
+    rear_only = bool(batch.rear_only[0])
+    min_gap = float(batch.min_gap[0])
+    if not collision or (ignore_rear_hits and rear_only):
+        return None, rear_only, min_gap
+    first_step = int(batch.first_step[0])
+    first_agent = int(batch.first_agent[0])
+    agent = agents[first_agent]
+    agent_id = agent.id if agent.id is not None else first_agent
+    return Violation("collision", first_step, first_step * cfg.dt, {"agent_id": agent_id}), rear_only, min_gap
+
+
 def check_collision(
     rollout: Rollout,
     agents: list[Agent],
@@ -216,26 +262,10 @@ def check_collision(
     When ``ignore_rear_hits`` is True, an overlap where every contact is an agent running
     into the ego from behind is not reported (braking cannot prevent it).
     """
-    if not agents:
-        return None
-    if prediction is None:
-        prediction = predictor_output(agents, predictor, cfg)
-    batch = _collision_batch(
-        rollout.center[1:][None],
-        rollout.heading[1:][None],
-        prediction,
-        cfg.ego_length,
-        cfg.ego_width,
+    violation, _, _ = check_collision_details(
+        rollout, agents, predictor, cfg, ignore_rear_hits=ignore_rear_hits, prediction=prediction
     )
-    if not bool(batch.collision[0]):
-        return None
-    if ignore_rear_hits and bool(batch.rear_only[0]):
-        return None
-    first_step = int(batch.first_step[0])
-    first_agent = int(batch.first_agent[0])
-    agent = agents[first_agent]
-    agent_id = agent.id if agent.id is not None else first_agent
-    return Violation("collision", first_step, first_step * cfg.dt, {"agent_id": agent_id})
+    return violation
 
 
 def check_collisions_batch(
