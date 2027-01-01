@@ -7,10 +7,13 @@ the stored reference), and two wrappers that filter the policy through ``shield_
 ``MonitorConfig.shield_av_compat()`` and the default ``MonitorConfig``.
 
 Collisions and off-road events are counted per scenario with ``shield_plan.sim.metrics``
-exactly as shield-av's own eval does. A scenario is an *intervention* when the executed control
-differs from the proposal by more than 1e-3 on any tick or a minimum-risk fallback was used.
-A *false intervention* is an intervention on a scenario where ``pure_learned`` (run alone) had
-no collision.
+exactly as shield-av's own eval does. The headline *false intervention* rate is the share of
+base-collision-free scenarios (``pure_learned`` run alone had no collision) where a
+``shield_monitor`` wrapper saw ``verdict.ok == False`` at least once (a fallback engaged because
+the plan failed); the rear-escape replacement, which keeps ``verdict.ok`` True, does not count.
+A secondary shield-av-style rate instead counts the executed control differing from the proposal
+by more than 1e-3 on any tick or a minimum-risk fallback, over the same base-collision-free
+scenarios.
 
 This script is eval-only: it imports ``shield_plan`` (already on the path) and writes a small
 summary JSON, never any per-scenario dump. Data and weights live outside this repo.
@@ -68,12 +71,14 @@ class ShieldMonitorPlanner:
         self.monitor = Monitor(config)
         self.tracker = TrajectoryTracker()
         self.road: Road | None = None
+        self.verdict_failed = False
 
     def reset(self, scenario) -> None:
         self.base_planner.reset(scenario)
         polygons = [da.boundary for da in scenario.map.drivable_areas]
         route, _ = build_route(scenario)
         self.road = Road(polygons=polygons, centerline=route.path.points)
+        self.verdict_failed = False
 
     def plan(self, observation) -> PlanResult:
         proposal = self.base_planner.plan(observation)
@@ -88,6 +93,8 @@ class ShieldMonitorPlanner:
         else:
             traj = proposal.control
         verdict = self.monitor.check(state, traj, agents, self.road)
+        if not verdict.ok:
+            self.verdict_failed = True
 
         proposed_control = self._proposal_control(ego, proposal)
         fallback_used = verdict.fallback_mode == "min_risk"
@@ -159,6 +166,7 @@ def run_scenario(path: str) -> dict:
             "collision": bool(m.collision),
             "off_road": bool(m.off_road),
             "shield_intervened": bool(m.shield_intervened),
+            "verdict_failed": getattr(planner, "verdict_failed", None),
         }
     return out
 
@@ -176,22 +184,39 @@ def summarize(per_scenario: list[dict], n: int) -> dict:
         rows = by_planner[name]
         collision_rate = _rate(r["collision"] for r in rows)
         off_road_rate = _rate(r["off_road"] for r in rows)
-        intervention_rate = _rate(r["shield_intervened"] for r in rows)
 
-        false = 0
         clean_baseline = 0
+        verdict_fi = 0
+        shield_fi = 0
         for r in rows:
             base_clean = not pure[r["scenario_id"]]["collision"]
-            if base_clean:
-                clean_baseline += 1
-                if r["shield_intervened"]:
-                    false += 1
+            if not base_clean:
+                continue
+            clean_baseline += 1
+            if r["verdict_failed"]:
+                verdict_fi += 1
+            if r["shield_intervened"]:
+                shield_fi += 1
+
+        has_verdict = all(r["verdict_failed"] is not None for r in rows)
+        if has_verdict:
+            fi = verdict_fi / clean_baseline if clean_baseline else 0.0
+            fi_all = verdict_fi / n if n else 0.0
+        else:
+            fi = None
+            fi_all = None
         planners[name] = {
             "collision_rate": collision_rate,
             "off_road_rate": off_road_rate,
-            "intervention_scenario_rate": intervention_rate,
-            "false_intervention_rate": false / n if n else 0.0,
-            "false_intervention_rate_of_clean": false / clean_baseline if clean_baseline else 0.0,
+            # Headline false-intervention rate: the share of base-collision-free scenarios
+            # (pure_learned alone did not collide) where verdict.ok went False at least once.
+            "false_intervention_rate": fi,
+            # Same numerator over *all* scenarios, kept for reference and clearly named.
+            "false_intervention_rate_all": fi_all,
+            # Secondary (shield-av-style): executed control differs from the proposal by more
+            # than 1e-3 on any tick, or a minimum-risk fallback was used. Reported over the
+            # base-collision-free scenarios.
+            "shield_false_intervention_rate_clean": shield_fi / clean_baseline if clean_baseline else 0.0,
         }
     return {"num_scenarios": n, "planners": planners}
 
@@ -200,14 +225,17 @@ def format_table(summary: dict) -> str:
     cols = [
         ("collision_rate", "coll"),
         ("off_road_rate", "offroad"),
-        ("intervention_scenario_rate", "int_scen"),
-        ("false_intervention_rate", "false_int"),
-        ("false_intervention_rate_of_clean", "false_clean"),
+        ("false_intervention_rate", "fi"),
+        ("false_intervention_rate_all", "fi_all"),
+        ("shield_false_intervention_rate_clean", "fi_shield"),
     ]
     lines = ["  " + "planner".ljust(30) + "".join(c[1].rjust(13) for c in cols)]
     for name, s in summary["planners"].items():
-        cells = "".join(f"{100 * s[k]:.4f}".rjust(13) for k, _ in cols)
-        lines.append("  " + name.ljust(30) + cells)
+        cells = []
+        for k, _ in cols:
+            v = s.get(k)
+            cells.append("n/a".rjust(13) if v is None else f"{100 * v:.4f}".rjust(13))
+        lines.append("  " + name.ljust(30) + "".join(cells))
     return "\n".join(lines)
 
 
