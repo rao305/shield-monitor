@@ -1,0 +1,324 @@
+{
+  "commonroad": {
+    "short": 25,
+    "no_track": 14,
+    "used": 144,
+    "plans": 1664,
+    "logged_unsafe": 1352,
+    "input_unsafe": 1316,
+    "input_dc_shapely_differences": 5,
+    "rollout_unsafe": 1080,
+    "rollout_dc_shapely_differences": 5,
+    "road_misses_recovered_at_zero_tolerance": 89,
+    "road_misses_remaining_at_zero_tolerance": 264,
+    "road_misses_inside_1cm_buffer": 240,
+    "rollout_limit_with_initial_overspeed": 72,
+    "input_logged": {
+      "collision": {
+        "matrix": [
+          [
+            1314,
+            61
+          ],
+          [
+            14,
+            275
+          ]
+        ],
+        "precision": 0.8185,
+        "recall": 0.9516,
+        "f1": 0.88
+      },
+      "road_boundary": {
+        "matrix": [
+          [
+            696,
+            29
+          ],
+          [
+            340,
+            599
+          ]
+        ],
+        "precision": 0.9538,
+        "recall": 0.6379,
+        "f1": 0.7645
+      },
+      "kinematic": {
+        "matrix": [
+          [
+            599,
+            275
+          ],
+          [
+            8,
+            782
+          ]
+        ],
+        "precision": 0.7398,
+        "recall": 0.9899,
+        "f1": 0.8468
+      },
+      "disagreements": {
+        "padding conservatism": 28,
+        "predictor mismatch": 0,
+        "road polygon approximation": 321,
+        "reference point": 0,
+        "time horizon": 0,
+        "tracker deviation": 154,
+        "rear-hit ignore": 0,
+        "other": 224
+      }
+    },
+    "rollout_logged": {
+      "collision": {
+        "matrix": [
+          [
+            1328,
+            29
+          ],
+          [
+            0,
+            307
+          ]
+        ],
+        "precision": 0.9137,
+        "recall": 1.0,
+        "f1": 0.9549
+      },
+      "road_boundary": {
+        "matrix": [
+          [
+            683,
+            0
+          ],
+          [
+            353,
+            628
+          ]
+        ],
+        "precision": 1.0,
+        "recall": 0.6402,
+        "f1": 0.7806
+      },
+      "kinematic": {
+        "matrix": [
+          [
+            607,
+            985
+          ],
+          [
+            0,
+            72
+          ]
+        ],
+        "precision": 0.0681,
+        "recall": 1.0,
+        "f1": 0.1275
+      },
+      "disagreements": {
+        "padding conservatism": 29,
+        "predictor mismatch": 0,
+        "road polygon approximation": 353,
+        "reference point": 0,
+        "time horizon": 0,
+        "tracker deviation": 0,
+        "rear-hit ignore": 0,
+        "other": 985
+      }
+    },
+    "input_cv": {
+      "collision": {
+        "matrix": [
+          [
+            1218,
+            157
+          ],
+          [
+            33,
+            256
+          ]
+        ],
+        "precision": 0.6199,
+        "recall": 0.8858,
+        "f1": 0.7293
+      },
+      "road_boundary": {
+        "matrix": [
+          [
+            696,
+            29
+          ],
+          [
+            340,
+            599
+          ]
+        ],
+        "precision": 0.9538,
+        "recall": 0.6379,
+        "f1": 0.7645
+      },
+      "kinematic": {
+        "matrix": [
+          [
+            599,
+            275
+          ],
+          [
+            8,
+            782
+          ]
+        ],
+        "precision": 0.7398,
+        "recall": 0.9899,
+        "f1": 0.8468
+      },
+      "disagreements": {
+        "padding conservatism": 19,
+        "predictor mismatch": 136,
+        "road polygon approximation": 321,
+        "reference point": 0,
+        "time horizon": 0,
+        "tracker deviation": 142,
+        "rear-hit ignore": 0,
+        "other": 224
+      }
+    },
+    "rollout_cv": {
+      "collision": {
+        "matrix": [
+          [
+            1221,
+            136
+          ],
+          [
+            30,
+            277
+          ]
+        ],
+        "precision": 0.6707,
+        "recall": 0.9023,
+        "f1": 0.7694
+      },
+      "road_boundary": {
+        "matrix": [
+          [
+            683,
+            0
+          ],
+          [
+            353,
+            628
+          ]
+        ],
+        "precision": 1.0,
+        "recall": 0.6402,
+        "f1": 0.7806
+      },
+      "kinematic": {
+        "matrix": [
+          [
+            607,
+            985
+          ],
+          [
+            0,
+            72
+          ]
+        ],
+        "precision": 0.0681,
+        "recall": 1.0,
+        "f1": 0.1275
+      },
+      "disagreements": {
+        "padding conservatism": 19,
+        "predictor mismatch": 147,
+        "road polygon approximation": 353,
+        "reference point": 0,
+        "time horizon": 0,
+        "tracker deviation": 0,
+        "rear-hit ignore": 0,
+        "other": 985
+      }
+    },
+    "input_shapely_road": {
+      "matrix": [
+        [
+          691,
+          29
+        ],
+        [
+          345,
+          599
+        ]
+      ],
+      "precision": 0.9538,
+      "recall": 0.6345,
+      "f1": 0.7621
+    },
+    "rollout_shapely_road": {
+      "matrix": [
+        [
+          678,
+          0
+        ],
+        [
+          358,
+          628
+        ]
+      ],
+      "precision": 1.0,
+      "recall": 0.6369,
+      "f1": 0.7782
+    }
+  },
+  "metadrive": {
+    "waymo": {
+      "steps": 183,
+      "flagged": 32,
+      "scenarios": 3,
+      "scenarios_flagged": 2,
+      "road_boundary": 32,
+      "road_boundary / log outside reconstructed lanes": 32,
+      "step_rate": 0.1749,
+      "scenario_rate": 0.6666666666666666,
+      "p95_ms": 14.401
+    },
+    "all": {
+      "steps": 1531,
+      "flagged": 818,
+      "scenarios": 11,
+      "scenarios_flagged": 9,
+      "road_boundary": 78,
+      "road_boundary / log outside reconstructed lanes": 78,
+      "accel_limit": 668,
+      "accel_limit / input exceeds limit": 664,
+      "steer_limit": 37,
+      "steer_limit / tracker command": 37,
+      "collision": 85,
+      "collision / padding": 85,
+      "accel_limit / tracker command": 4,
+      "step_rate": 0.5343,
+      "scenario_rate": 0.8181818181818182,
+      "p95_ms": 8.223
+    },
+    "nuscenes": {
+      "steps": 1348,
+      "flagged": 786,
+      "accel_limit": 668,
+      "accel_limit / input exceeds limit": 664,
+      "steer_limit": 37,
+      "steer_limit / tracker command": 37,
+      "scenarios": 8,
+      "scenarios_flagged": 7,
+      "collision": 85,
+      "collision / padding": 85,
+      "accel_limit / tracker command": 4,
+      "road_boundary": 46,
+      "road_boundary / log outside reconstructed lanes": 46,
+      "step_rate": 0.5831,
+      "scenario_rate": 0.875,
+      "p95_ms": 7.661
+    }
+  }
+}
