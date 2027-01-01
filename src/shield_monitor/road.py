@@ -1,0 +1,89 @@
+"""Drivable-area (road boundary) checking with NumPy-only point-in-polygon tests."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from .collision import box_corners
+from .config import MonitorConfig
+from .rollout import Rollout
+from .types import Violation
+
+_POINT_NAMES = ["center", "front_left", "front_right", "rear_right", "rear_left"]
+
+
+def point_in_polygon(points: np.ndarray, polygon: np.ndarray) -> np.ndarray:
+    """Even-odd ray-casting inside test, vectorized over points and polygon edges."""
+    pts = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+    poly = np.asarray(polygon, dtype=np.float64).reshape(-1, 2)
+    if len(pts) == 0 or len(poly) < 3:
+        return np.zeros(len(pts), dtype=bool)
+    x = pts[:, 0][:, None]
+    y = pts[:, 1][:, None]
+    x1 = poly[:, 0][None, :]
+    y1 = poly[:, 1][None, :]
+    x2 = np.roll(poly[:, 0], 1)[None, :]
+    y2 = np.roll(poly[:, 1], 1)[None, :]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        intersect = ((y1 > y) != (y2 > y)) & (x < (x2 - x1) * (y - y1) / (y2 - y1) + x1)
+    return (intersect.sum(axis=1) % 2).astype(bool)
+
+
+def points_to_segment_distances(points: np.ndarray, seg_a: np.ndarray, seg_b: np.ndarray) -> np.ndarray:
+    """Euclidean distance from M points to S segments, returned as an (M, S) array."""
+    pts = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+    a = np.asarray(seg_a, dtype=np.float64).reshape(-1, 2)
+    b = np.asarray(seg_b, dtype=np.float64).reshape(-1, 2)
+    d = b - a
+    rel = pts[:, None, :] - a[None, :, :]
+    denom = np.einsum("sd,sd->s", d, d)
+    t = np.einsum("msd,sd->ms", rel, d) / np.maximum(denom, 1e-12)
+    t = np.clip(t, 0.0, 1.0)
+    proj = a[None, :, :] + t[..., None] * d[None, :, :]
+    return np.linalg.norm(pts[:, None, :] - proj, axis=2)
+
+
+def points_inside(points: np.ndarray, polygons: list[np.ndarray], tolerance: float) -> np.ndarray:
+    """True where each point is inside the buffered union: inside any polygon or within
+    ``tolerance`` of any polygon edge (the boundary counts as inside)."""
+    pts = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+    n = len(pts)
+    if n == 0:
+        return np.zeros(0, dtype=bool)
+    inside = np.zeros(n, dtype=bool)
+    min_dist = np.full(n, np.inf)
+    for poly in polygons:
+        inside |= point_in_polygon(pts, poly)
+        d = points_to_segment_distances(pts, poly, np.roll(poly, -1, axis=0))
+        min_dist = np.minimum(min_dist, d.min(axis=1))
+    return inside | (min_dist <= tolerance)
+
+
+def check_road(rollout: Rollout, polygons: list[np.ndarray], cfg: MonitorConfig) -> Violation | None:
+    """Check the ego center and all four corners of every predicted pose against the road."""
+    polys = [np.asarray(p, dtype=np.float64).reshape(-1, 2) for p in polygons]
+    polys = [p for p in polys if len(p) >= 3]
+    if not polys:
+        return None
+    horizon = int(cfg.horizon_steps)
+    ego_c = rollout.center[1:]
+    ego_h = rollout.heading[1:]
+    corners = box_corners(
+        ego_c,
+        ego_h,
+        np.full(horizon, cfg.ego_length),
+        np.full(horizon, cfg.ego_width),
+    )
+    pts = np.concatenate([ego_c[:, None, :], corners], axis=1)  # (H, 5, 2)
+    inside = points_inside(pts.reshape(-1, 2), polys, cfg.road_tolerance).reshape(horizon, 5)
+    bad = ~inside
+    if not bad.any():
+        return None
+    first_step = int(np.argmax(bad.any(axis=1))) + 1
+    point_idx = int(np.argmax(bad[first_step - 1]))
+    return Violation(
+        "road_boundary",
+        first_step,
+        first_step * cfg.dt,
+        {"corner": _POINT_NAMES[point_idx]},
+    )
