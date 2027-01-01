@@ -155,8 +155,6 @@ def as_trajectory(value) -> tuple[str, object]:
         if value.points is not None:
             return ("points", np.asarray(value.points, dtype=np.float64))
         raise ValueError("Trajectory must set either points or controls")
-    if isinstance(value, np.ndarray):
-        return ("points", np.asarray(value, dtype=np.float64))
     if isinstance(value, dict):
         if "points" in value:
             return ("points", np.asarray(value["points"], dtype=np.float64))
@@ -179,8 +177,14 @@ def as_trajectory(value) -> tuple[str, object]:
                 np.asarray(value[1], dtype=np.float64).reshape(-1),
             ),
         )
-    if isinstance(value, (list, tuple)):
-        return ("points", np.asarray(value, dtype=np.float64))
+    if isinstance(value, (np.ndarray, list, tuple)):
+        points = np.asarray(value, dtype=np.float64)
+        if points.ndim == 2 and points.shape[1] == 2:
+            raise ValueError(
+                "A bare (H, 2) trajectory is ambiguous. Use Trajectory(points=...) "
+                "for (x, y) waypoints or Trajectory(controls=...) for (accel, steer) controls."
+            )
+        return ("points", points)
     raise TypeError("trajectory must be an array, Trajectory, dict, or (accel, steer) tuple")
 
 

@@ -10,7 +10,7 @@ import time
 
 import numpy as np
 
-from shield_monitor import Agent, EgoState, Monitor, MonitorConfig, Road
+from shield_monitor import Agent, EgoState, Monitor, MonitorConfig, Road, Trajectory
 
 RUNS = 1000
 
@@ -19,7 +19,7 @@ def build_scenario(blocked: bool):
     cfg = MonitorConfig()
     horizon = cfg.horizon_steps
     xs = cfg.rear_to_center + 1.0 * np.arange(1, horizon + 1)
-    traj = np.column_stack([xs, np.zeros(horizon)])
+    traj = Trajectory(points=np.column_stack([xs, np.zeros(horizon)]))
     road = Road(
         polygons=[np.array([[-50.0, -50.0], [200.0, -50.0], [200.0, 50.0], [-50.0, 50.0]])]
     )

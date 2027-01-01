@@ -10,7 +10,7 @@ DT = CFG.dt
 
 def straight_traj(cx=CFG.rear_to_center, spacing=1.0, n=H):
     xs = cx + spacing * np.arange(1, n + 1)
-    return np.column_stack([xs, np.zeros(n)])
+    return Trajectory(points=np.column_stack([xs, np.zeros(n)]))
 
 
 def big_road():
@@ -158,10 +158,33 @@ def test_custom_predictor_used():
     assert "collision" not in types(verdict_cv)
 
 
-def test_array_and_dataclass_inputs_agree():
+def test_ambiguous_trajectory_rejected():
+    with pytest.raises(ValueError, match="ambiguous") as exc:
+        Monitor().check(EgoState(0, 0, 0, 10), np.zeros((H, 2)), None, None)
+    assert "Trajectory(points=...)" in str(exc.value)
+    assert "Trajectory(controls=...)" in str(exc.value)
+
+
+def test_explicit_trajectory_formats():
+    from shield_monitor.types import as_trajectory
+
+    rows = np.arange(6).reshape(3, 2)
+    mode, points = as_trajectory({"points": rows})
+    assert mode == "points"
+    np.testing.assert_array_equal(points, rows)
+
+    accel, steer = rows.T
+    for value in ({"controls": rows}, {"accel": accel, "steer": steer}, (accel, steer)):
+        mode, controls = as_trajectory(value)
+        assert mode == "controls"
+        np.testing.assert_array_equal(controls, rows.T)
+
+
+@pytest.mark.parametrize("columns", [3, 4])
+def test_array_and_dataclass_inputs_agree(columns):
     n = H
     xs = 1.422 + np.arange(1, n + 1)
-    traj_arr = np.column_stack([xs, np.zeros(n)])
+    traj_arr = np.column_stack([xs, np.zeros(n), np.zeros(n), np.full(n, 10.0)])[:, :columns]
     road_arr = np.array([[-50.0, -50.0], [100.0, -50.0], [100.0, 50.0], [-50.0, 50.0]])
 
     monitor = Monitor()

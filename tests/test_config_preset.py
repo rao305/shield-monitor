@@ -3,7 +3,7 @@ turns on relative to the default configuration."""
 
 import numpy as np
 
-from shield_monitor import Agent, EgoState, Monitor, MonitorConfig, Road
+from shield_monitor import Agent, EgoState, Monitor, MonitorConfig, Road, Trajectory
 from shield_monitor.collision import predict_constant_velocity, predictor_output
 
 CFG = MonitorConfig()
@@ -12,7 +12,7 @@ H = CFG.horizon_steps
 
 def straight(cx=CFG.rear_to_center, spacing=1.0, n=H):
     xs = cx + spacing * np.arange(1, n + 1)
-    return np.column_stack([xs, np.zeros(n)])
+    return Trajectory(points=np.column_stack([xs, np.zeros(n)]))
 
 
 def big_road():

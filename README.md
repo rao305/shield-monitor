@@ -74,13 +74,10 @@ Local `python benchmarks/latency.py` run with 10 agents and 1,000 checks per pat
 
 - `ego_state`: an `EgoState(x, y, heading, speed, steering=0.0)` (rear-axle pose) or an
   array `[x, y, heading, speed]` / `[x, y, heading, speed, steering]`.
-- `trajectory`: planned box-center waypoints as a 2-D array with rows `(x, y)`,
-  `(x, y, heading)`, or `(x, y, heading, speed)`; row `i` targets step `i + 1`. Or a
-  `Trajectory(points=...)` dataclass. Alternatively provide controls through
-  `Trajectory(controls=(H, 2))` (columns `accel, steer`), a dict
-  `{"controls": (H, 2)}` / `{"accel": ..., "steer": ...}`, or a 2-tuple
-  `(accel, steer)` of length-`H` arrays; controls are integrated directly with the
-  bicycle step.
+- `trajectory`: bare waypoint arrays with rows `(x, y, heading)` or
+  `(x, y, heading, speed)`. For two columns, use `Trajectory(points=...)` for
+  waypoints or `Trajectory(controls=...)` for controls.
+  See [all accepted input formats](docs/inputs.md).
 - `agents`: a list of `Agent(x, y, heading, vx, vy, length=4.7, width=2.0, id=None)`,
   a 2-D array with columns `[x, y, heading, vx, vy, length, width]`, or `None`.
 - `road`: a `Road(polygons=[...], centerline=None)`, a single `(N, 2)` array, or a list

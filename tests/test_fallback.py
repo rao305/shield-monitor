@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from shield_monitor import Agent, EgoState, Monitor, MonitorConfig, Road
+from shield_monitor import Agent, EgoState, Monitor, MonitorConfig, Road, Trajectory
 
 CFG = MonitorConfig()
 H = CFG.horizon_steps
@@ -10,7 +10,7 @@ H = CFG.horizon_steps
 
 def straight_traj(cx=CFG.rear_to_center, spacing=1.0, n=H):
     xs = cx + spacing * np.arange(1, n + 1)
-    return np.column_stack([xs, np.zeros(n)])
+    return Trajectory(points=np.column_stack([xs, np.zeros(n)]))
 
 
 def big_road():
