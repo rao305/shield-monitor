@@ -10,7 +10,7 @@ import numpy as np
 
 @dataclass
 class EgoState:
-    """Ego state at the rear axle (same convention as ``shield_plan`` ``BicycleState``)."""
+    """Ego position defaults to the box center. See ``MonitorConfig.ego_reference``."""
 
     x: float
     y: float

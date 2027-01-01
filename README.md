@@ -72,7 +72,14 @@ Local `python benchmarks/latency.py` run with 10 agents and 1,000 checks per pat
 
 ### Inputs
 
-- `ego_state`: an `EgoState(x, y, heading, speed, steering=0.0)` (rear-axle pose) or an
+By default (`ego_reference="center"`), ego and agent positions, planned waypoints,
+and fallback trajectories all use box centers. For both `EgoState` and array inputs,
+the monitor shifts the ego position back by `rear_to_center` meters along its heading
+for the bicycle model. If you already supply rear-axle coordinates, use
+`MonitorConfig(ego_reference="rear_axle")` to keep the previous behavior.
+This option affects only `ego_state`.
+
+- `ego_state`: an `EgoState(x, y, heading, speed, steering=0.0)` or an
   array `[x, y, heading, speed]` / `[x, y, heading, speed, steering]`.
 - `trajectory`: bare waypoint arrays with rows `(x, y, heading)` or
   `(x, y, heading, speed)`. For two columns, use `Trajectory(points=...)` for

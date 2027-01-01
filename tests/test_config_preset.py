@@ -11,7 +11,7 @@ CFG = MonitorConfig()
 H = CFG.horizon_steps
 
 
-def straight(cx=CFG.rear_to_center, spacing=1.0, n=H):
+def straight(cx=0.0, spacing=1.0, n=H):
     xs = cx + spacing * np.arange(1, n + 1)
     return Trajectory(points=np.column_stack([xs, np.zeros(n)]))
 
@@ -90,7 +90,7 @@ def test_rear_escape_gated_off_by_default_on_in_preset():
     # compat preset ignores it (no violation) and pulls away via the rear-threat escape; the
     # default reports the collision and does not escape.
     ego = EgoState(x=0.0, y=0.0, heading=0.0, speed=5.0)
-    chaser = Agent(x=-15.0, y=0.0, heading=0.0, vx=10.0, vy=0.0)
+    chaser = Agent(x=-15.0 - CFG.rear_to_center, y=0.0, heading=0.0, vx=10.0, vy=0.0)
     traj = straight(spacing=0.5)
 
     default = Monitor().check(ego, traj, [chaser], big_road())

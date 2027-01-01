@@ -51,9 +51,8 @@ roads aligned with +x. It would need to change for bends or junctions.
 
 ## Integration notes
 
-* Ego position is at the rear axle. Traffic positions and returned fallback
-  points are box centers. Passing simulator centers directly for ego shifts
-  the predicted footprint forward.
+* Pass simulator box centers directly for ego and traffic. Returned fallback
+  points also use box centers.
 * Each policy returns a single action. The wrapper repeats it for 30 × 0.1 s
   in `Trajectory(controls=...)` with acceleration first. A bare two-column
   array means XY waypoints. Holding steering for three seconds can predict

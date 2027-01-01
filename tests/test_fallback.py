@@ -8,7 +8,7 @@ CFG = MonitorConfig()
 H = CFG.horizon_steps
 
 
-def straight_traj(cx=CFG.rear_to_center, spacing=1.0, n=H):
+def straight_traj(cx=0.0, spacing=1.0, n=H):
     xs = cx + spacing * np.arange(1, n + 1)
     return Trajectory(points=np.column_stack([xs, np.zeros(n)]))
 
@@ -25,12 +25,12 @@ def _safe_candidates(ego, traj, agents, road):
         predictor_output,
     )
     from shield_monitor.lattice import build_lattice, reference_path
-    from shield_monitor.monitor import _kinematic_flags
+    from shield_monitor.monitor import _kinematic_flags, _rear_axle_state
     from shield_monitor.road import check_road_batch
     from shield_monitor.rollout import rollout_trajectory, track_reference_batch
-    from shield_monitor.types import as_agents, as_ego_state, as_road, as_trajectory
+    from shield_monitor.types import as_agents, as_road, as_trajectory
 
-    state = as_ego_state(ego)
+    state = _rear_axle_state(ego, CFG)
     mode, payload = as_trajectory(traj)
     rollout = rollout_trajectory(state, payload, CFG)
     path = reference_path(mode, payload, state, CFG, None)

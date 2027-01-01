@@ -68,6 +68,12 @@ class MonitorConfig:
     lookahead_gain: float = 0.3
     position_gain: float = 0.3
 
+    ego_reference: str = "center"
+
+    def __post_init__(self) -> None:
+        if self.ego_reference not in ("center", "rear_axle"):
+            raise ValueError("ego_reference must be 'center' or 'rear_axle'")
+
     @classmethod
     def shield_av_compat(cls) -> "MonitorConfig":
         """Preset matching ``shield_plan``'s ``SafetyShield`` defaults.

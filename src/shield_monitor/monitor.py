@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import math
 import time
+from dataclasses import replace
 
 import numpy as np
 
@@ -40,6 +42,18 @@ def _match_horizon(values: np.ndarray, horizon: int, name: str) -> np.ndarray:
     if x.size == horizon:
         return x
     raise ValueError(f"{name} controls have length {x.size}, expected horizon ({horizon})")
+
+
+def _rear_axle_state(ego_state, cfg: MonitorConfig):
+    state = as_ego_state(ego_state)
+    if cfg.ego_reference == "center":
+        # The bicycle model uses the rear axle throughout rollout and fallback.
+        state = replace(
+            state,
+            x=state.x - cfg.rear_to_center * math.cos(state.heading),
+            y=state.y - cfg.rear_to_center * math.sin(state.heading),
+        )
+    return state
 
 
 def _kinematic_violations(rollout: Rollout, cfg: MonitorConfig) -> list[Violation]:
@@ -106,7 +120,7 @@ class Monitor:
     def check(self, ego_state, trajectory, agents, road) -> Verdict:
         start = time.perf_counter()
         cfg = self.config
-        state = as_ego_state(ego_state)
+        state = _rear_axle_state(ego_state, cfg)
         mode, payload = as_trajectory(trajectory)
         if mode == "controls":
             accel = _match_horizon(payload[0], cfg.horizon_steps, "accel")

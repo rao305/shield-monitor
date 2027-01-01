@@ -20,7 +20,7 @@ def main():
     assert verdict.fallback_mode == "lattice_safe"
     hit = next(v.step for v in verdict.violations if v.type == "collision")
     times = np.arange(cfg.horizon_steps + 1) * cfg.dt
-    proposed = cfg.rear_to_center + ego.speed * times
+    proposed = ego.x + ego.speed * times
     fallback = np.r_[proposed[0], verdict.fallback_trajectory[:, 0]]
 
     fig = Figure(figsize=(8, 3.6), facecolor="#101923")

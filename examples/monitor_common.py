@@ -28,8 +28,7 @@ class Shield:
 
     def filter(self, position, heading, speed, steering, action, agents, road):
         cfg = self.monitor.config
-        rear = position - cfg.rear_to_center * np.array([math.cos(heading), math.sin(heading)])
-        ego = EgoState(*rear, heading, speed, steering)
+        ego = EgoState(*position, heading, speed, steering)
         # Both policies give one command. Hold it for the prediction only.
         plan = Trajectory(controls=np.tile(action, (cfg.horizon_steps, 1)))
         start = perf_counter()

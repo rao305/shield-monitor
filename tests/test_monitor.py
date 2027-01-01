@@ -8,7 +8,7 @@ H = CFG.horizon_steps
 DT = CFG.dt
 
 
-def straight_traj(cx=CFG.rear_to_center, spacing=1.0, n=H):
+def straight_traj(cx=0.0, spacing=1.0, n=H):
     xs = cx + spacing * np.arange(1, n + 1)
     return Trajectory(points=np.column_stack([xs, np.zeros(n)]))
 
@@ -103,8 +103,7 @@ def test_lane_departure_single_corner_caught():
     theta = 0.5
     hl = CFG.ego_length / 2.0
     hw = CFG.ego_width / 2.0
-    cx = CFG.rear_to_center * np.cos(theta)
-    x_fl = cx + hl * np.cos(theta) - hw * np.sin(theta)
+    x_fl = hl * np.cos(theta) - hw * np.sin(theta)
     R = x_fl + 0.5
     poly = np.array([[-10.0, -10.0], [R, -10.0], [R, 10.0], [-10.0, 10.0]])
     ego = EgoState(x=0.0, y=0.0, heading=theta, speed=0.0)
@@ -183,7 +182,7 @@ def test_explicit_trajectory_formats():
 @pytest.mark.parametrize("columns", [3, 4])
 def test_array_and_dataclass_inputs_agree(columns):
     n = H
-    xs = 1.422 + np.arange(1, n + 1)
+    xs = np.arange(1, n + 1)
     traj_arr = np.column_stack([xs, np.zeros(n), np.zeros(n), np.full(n, 10.0)])[:, :columns]
     road_arr = np.array([[-50.0, -50.0], [100.0, -50.0], [100.0, 50.0], [-50.0, 50.0]])
 
@@ -214,3 +213,31 @@ def test_numpy_only_import():
         capture_output=True,
     )
     assert proc.returncode == 0
+
+
+def test_ego_reference_equivalent_rollouts():
+    heading = np.pi / 2
+    plan = Trajectory(controls=np.zeros((H, 2)))
+    agents = [Agent(0, 20, heading, 0, 0)]
+    center = Monitor(MonitorConfig(rear_to_center=2.0))
+    rear = Monitor(MonitorConfig(ego_reference="rear_axle", rear_to_center=2.0))
+    a = center.check(np.array([0, 2, heading, 8]), plan, agents, None)
+    b = rear.check(EgoState(0, 0, heading, 8), plan, agents, None)
+    assert not a.ok and not b.ok
+    assert a.violations == b.violations
+    assert a.fallback_mode == b.fallback_mode
+    np.testing.assert_allclose(a.fallback_trajectory, b.fallback_trajectory, atol=1e-12)
+
+
+def test_center_misread_as_rear_axle_causes_collision():
+    ego = EgoState(0, 0, 0, 0)
+    plan = Trajectory(controls=np.zeros((H, 2)))
+    agents = [Agent(6, 0, 0, 0, 0)]
+    assert Monitor().check(ego, plan, agents, None).ok
+    rear = Monitor(MonitorConfig(ego_reference="rear_axle"))
+    assert "collision" in types(rear.check(ego, plan, agents, None))
+
+
+def test_invalid_ego_reference():
+    with pytest.raises(ValueError, match="ego_reference"):
+        MonitorConfig(ego_reference="front")
