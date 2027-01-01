@@ -48,9 +48,15 @@ class Trajectory:
 
 @dataclass
 class Road:
-    """Drivable area as a list of polygon boundaries, each an ``(N, 2)`` array."""
+    """Drivable area as a list of polygon boundaries, each an ``(N, 2)`` array.
+
+    ``centerline`` is an optional ``(N, 2)`` reference polyline used as the Frenet frame for
+    fallback candidates. When ``None``, the planned waypoints (or a straight line along the
+    ego heading for control inputs) are used instead.
+    """
 
     polygons: list[np.ndarray] = field(default_factory=list)
+    centerline: np.ndarray | None = None
 
 
 @dataclass
@@ -69,8 +75,9 @@ class Verdict:
 
     ok: bool
     violations: list[Violation]
-    fallback_trajectory: None
+    fallback_trajectory: np.ndarray | None
     latency_ms: float
+    fallback_mode: str | None = None
 
 
 # --------------------------------------------------------------------------- coercions
@@ -195,12 +202,18 @@ def _controls_payload(controls) -> tuple[str, tuple[np.ndarray, np.ndarray]]:
     return ("controls", (accel, steer))
 
 
-def as_road(road) -> list[np.ndarray] | None:
-    """Normalize a road input to a list of ``(N, 2)`` polygons, or ``None`` to skip."""
+def as_road(road) -> tuple[list[np.ndarray] | None, np.ndarray | None]:
+    """Normalize road input to ``(polygons, centerline)``.
+
+    ``polygons`` is a list of ``(N, 2)`` polygons or ``None`` to skip the road check.
+    ``centerline`` is an ``(N, 2)`` array or ``None``.
+    """
+    centerline = None
     if road is None:
-        return None
+        return None, None
     if isinstance(road, Road):
         raw = road.polygons
+        centerline = road.centerline
     elif isinstance(road, np.ndarray):
         raw = [road]
     elif isinstance(road, (list, tuple)) and len(road) > 0 and isinstance(road[0], np.ndarray):
@@ -213,4 +226,10 @@ def as_road(road) -> list[np.ndarray] | None:
         a = np.asarray(p, dtype=np.float64)
         if a.ndim == 2 and a.shape[1] >= 2 and a.shape[0] >= 3:
             polys.append(a[:, :2])
-    return polys or None
+
+    cl = None
+    if centerline is not None:
+        arr = np.asarray(centerline, dtype=np.float64)
+        if arr.ndim == 2 and arr.shape[1] >= 2:
+            cl = arr[:, :2]
+    return polys or None, cl

@@ -51,12 +51,16 @@ def points_inside(points: np.ndarray, polygons: list[np.ndarray], tolerance: flo
     if n == 0:
         return np.zeros(0, dtype=bool)
     inside = np.zeros(n, dtype=bool)
-    min_dist = np.full(n, np.inf)
     for poly in polygons:
         inside |= point_in_polygon(pts, poly)
-        d = points_to_segment_distances(pts, poly, np.roll(poly, -1, axis=0))
-        min_dist = np.minimum(min_dist, d.min(axis=1))
-    return inside | (min_dist <= tolerance)
+    outside = ~inside
+    if tolerance > 0.0 and outside.any():
+        min_dist = np.full(n, np.inf)
+        for poly in polygons:
+            d = points_to_segment_distances(pts[outside], poly, np.roll(poly, -1, axis=0))
+            min_dist[outside] = np.minimum(min_dist[outside], d.min(axis=1))
+        inside[outside] = min_dist[outside] <= tolerance
+    return inside
 
 
 def check_road(rollout: Rollout, polygons: list[np.ndarray], cfg: MonitorConfig) -> Violation | None:
@@ -87,3 +91,28 @@ def check_road(rollout: Rollout, polygons: list[np.ndarray], cfg: MonitorConfig)
         first_step * cfg.dt,
         {"corner": _POINT_NAMES[point_idx]},
     )
+
+
+def check_road_batch(
+    centers: np.ndarray, headings: np.ndarray, polygons: list[np.ndarray], cfg: MonitorConfig
+) -> np.ndarray:
+    """Per-candidate off-road flags for a batch of rollouts.
+
+    ``centers`` is ``(C, H, 2)`` and ``headings`` is ``(C, H)`` (predicted poses, steps 1..H).
+    Returns a ``(C,)`` bool array, True where the ego center or any corner leaves the road."""
+    polys = [np.asarray(p, dtype=np.float64).reshape(-1, 2) for p in polygons]
+    polys = [p for p in polys if len(p) >= 3]
+    c = centers.shape[0]
+    if not polys:
+        return np.zeros(c, dtype=bool)
+    horizon = int(cfg.horizon_steps)
+    corners = box_corners(
+        centers.reshape(-1, 2),
+        headings.reshape(-1),
+        np.full(c * horizon, cfg.ego_length),
+        np.full(c * horizon, cfg.ego_width),
+    ).reshape(c, horizon, 4, 2)
+    pts = np.concatenate([centers[:, :, None, :], corners], axis=2)  # (C, H, 5, 2)
+    inside = points_inside(pts.reshape(-1, 2), polys, cfg.road_tolerance).reshape(c, horizon, 5)
+    bad = ~inside
+    return bad.any(axis=(1, 2))

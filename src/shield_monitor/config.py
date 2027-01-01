@@ -35,10 +35,19 @@ class MonitorConfig:
     # Road check
     road_tolerance: float = 0.25
 
-    # Kinematic command limits
-    accel_tolerance: float = 0.5
-    steer_tolerance: float = 0.02
+    # Kinematic command limits. The limits themselves are exactly the bicycle limits
+    # (``max_steer``, ``max_accel``); ``accel_tolerance`` and ``steer_tolerance`` default to
+    # 0.0 so callers opt in to any slack.
+    accel_tolerance: float = 0.0
+    steer_tolerance: float = 0.0
     steer_check_min_speed: float = 1.0
+
+    # Collision reporting. When True, a predicted overlap is ignored if every overlap is an
+    # agent running into the ego from behind (a "braking cannot help" rear-end).
+    ignore_rear_hits: bool = False
+
+    # Fallback. Disable to return the plan verdict without computing a fallback trajectory.
+    enable_fallback: bool = True
 
     # Tracker gains
     lookahead_min: float = 3.0

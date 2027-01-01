@@ -57,6 +57,18 @@ class Rollout:
     steer_cmd: np.ndarray  # (H,) requested steering before clipping
 
 
+@dataclass
+class BatchRollout:
+    """Predicted ego motion for ``C`` candidates over ``H`` steps."""
+
+    center: np.ndarray  # (C, H + 1, 2) box centers
+    heading: np.ndarray  # (C, H + 1)
+    speed: np.ndarray  # (C, H + 1)
+    steering: np.ndarray  # (C, H + 1)
+    accel_cmd: np.ndarray  # (C, H)
+    steer_cmd: np.ndarray  # (C, H)
+
+
 def _prepare_reference(trajectory: np.ndarray, fallback_heading: float, cfg: MonitorConfig):
     traj = np.asarray(trajectory, dtype=np.float64)
     if traj.ndim == 1:
@@ -215,4 +227,79 @@ def rollout_controls(state: EgoState, accel: np.ndarray, steer: np.ndarray, cfg:
         out.heading[k + 1] = h[0]
         out.speed[k + 1] = v[0]
         out.steering[k + 1] = delta[0]
+    return out
+
+
+def track_reference_batch(
+    state: EgoState,
+    centers: np.ndarray,
+    speeds: np.ndarray,
+    cfg: MonitorConfig,
+) -> BatchRollout:
+    """Follow time-indexed reference trajectories with a batched Stanley-style controller.
+
+    A port of ``shield_plan.shield.rollout.track_reference_batch``. ``centers`` is
+    ``(C, H, 2)`` and ``speeds`` is ``(C, H)``; row ``k`` of each candidate is the reference
+    for step ``k``, one step ahead. The returned rollout stores the requested commands so the
+    executed motion can be replayed by commanding them directly.
+    """
+    centers = np.asarray(centers, dtype=np.float64)
+    speeds = np.asarray(speeds, dtype=np.float64)
+    c, n = centers.shape[:2]
+    horizon = n
+    ego_cx, ego_cy = rear_to_center(state.x, state.y, state.heading, cfg.rear_to_center)
+    out = BatchRollout(
+        center=np.zeros((c, horizon + 1, 2)),
+        heading=np.zeros((c, horizon + 1)),
+        speed=np.zeros((c, horizon + 1)),
+        steering=np.zeros((c, horizon + 1)),
+        accel_cmd=np.zeros((c, horizon)),
+        steer_cmd=np.zeros((c, horizon)),
+    )
+    out.center[:, 0] = (ego_cx, ego_cy)
+    out.heading[:, 0] = state.heading
+    out.speed[:, 0] = state.speed
+    out.steering[:, 0] = state.steering
+
+    x = np.full(c, state.x)
+    y = np.full(c, state.y)
+    h = np.full(c, state.heading)
+    v = np.full(c, state.speed)
+    delta = np.full(c, state.steering)
+    prev = np.repeat(np.array([[ego_cx, ego_cy]]), c, axis=0)
+    dt = cfg.dt
+    for k in range(horizon):
+        target = centers[:, k]
+        seg = target - prev
+        seg_len = np.hypot(seg[:, 0], seg[:, 1])
+        ref_h = np.where(seg_len > 0.02, np.arctan2(seg[:, 1], seg[:, 0]), h)
+        cx = x + cfg.rear_to_center * np.cos(h)
+        cy = y + cfg.rear_to_center * np.sin(h)
+        fx, fy = np.cos(h), np.sin(h)
+        v_ref = speeds[:, k]
+        lon_err = (target[:, 0] - (cx + v * dt * fx)) * fx + (
+            target[:, 1] - (cy + v * dt * fy)
+        ) * fy
+        accel = (v_ref - v) / dt + cfg.position_gain * lon_err / (dt * dt)
+
+        fxl = x + cfg.wheelbase * np.cos(h)
+        fyl = y + cfg.wheelbase * np.sin(h)
+        ex = fxl - target[:, 0]
+        ey = fyl - target[:, 1]
+        cross = -np.sin(ref_h) * ex + np.cos(ref_h) * ey
+        heading_err = wrap_angle(ref_h - h)
+        steer = heading_err + np.arctan2(-1.5 * cross, v + 1.0)
+
+        stopped = (v_ref < 0.05) & (v < 0.3) & (seg_len < 0.05)
+        accel = np.where(stopped, -v / dt, accel)
+        steer = np.where(stopped, 0.0, steer)
+        out.accel_cmd[:, k] = accel
+        out.steer_cmd[:, k] = steer
+        x, y, h, v, delta = _bicycle_step(x, y, h, v, delta, accel, steer, cfg)
+        out.center[:, k + 1, 0] = x + cfg.rear_to_center * np.cos(h)
+        out.center[:, k + 1, 1] = y + cfg.rear_to_center * np.sin(h)
+        out.heading[:, k + 1] = h
+        out.speed[:, k + 1] = v
+        out.steering[:, k + 1] = delta
+        prev = target
     return out
